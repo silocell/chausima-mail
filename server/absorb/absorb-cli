@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# sudo absorb doctor | log [N] | frozen | unfreeze WHO | guards | guard TABLE COL OWNER MAX STEP HOUR | unguard TABLE COL
+P="docker exec -i supabase-db psql -U supabase_admin -d postgres -P pager=off -v ON_ERROR_STOP=1"
+q() { $P -v a="$1" -v b="$2" -v c="$3" -v d="$4" -v e="$5" -v f="$6"; }
+case "$1" in
+  doctor)   $P -c "select * from absorb.doctor() order by 1, 3" ;;
+  log)      N=${2:-30}; [[ "$N" =~ ^[0-9]+$ ]] || N=30
+            $P -c "select at, severity, kind, who, detail from absorb.events order by id desc limit $N" ;;
+  frozen)   $P -c "select * from absorb.frozen order by at desc" ;;
+  unfreeze) echo "select absorb.unfreeze(:'a');" | q "$2" ;;
+  guards)   $P -c "select * from absorb.guards" ;;
+  guard)    [ $# -eq 7 ] || { echo "usage: absorb guard public.TABLE COLUMN OWNER_COLUMN MAX STEP PER_HOUR"; exit 1; }
+            echo "select absorb.guard(:'a', :'b', owner_col => :'c', max_value => :'d'::numeric, max_step => :'e'::numeric, max_per_hour => :'f'::numeric);" | q "$2" "$3" "$4" "$5" "$6" "$7" ;;
+  unguard)  echo "select absorb.unguard(:'a', :'b');" | q "$2" "$3" ;;
+  *) echo "sudo absorb doctor | log [N] | frozen | unfreeze WHO | guards | guard TABLE COL OWNER MAX STEP HOUR | unguard TABLE COL" ;;
+esac
