@@ -309,6 +309,62 @@ def write_json(path, obj):
     os.replace(path + ".tmp", path)
 
 
+# ---------- Public health for the status page (lab.civilinitiatives.org) ----------
+# Only whether each part is up / asleep / down - no container names, versions, addresses or users.
+HEALTH_GROUPS = [
+    ("launchpad", "Launchpad sign-in & database", ["supabase-db", "supabase-auth", "supabase-envoy", "supabase-rest"]),
+    ("ai", "Launchpad AI, Shop & Bank", ["supabase-edge-functions"]),
+    ("files", "Uploads & pictures", ["supabase-storage", "supabase-imgproxy"]),
+    ("live", "Chat & live updates", ["realtime-dev.supabase-realtime"]),
+    ("mail", "Chausima Mail", ["stalwart"]),
+    ("suite", "Chausima Suite", ["cryptpad"]),
+    ("search", "HWL Search & HWLAI search", ["yacy", "hwlai-search"]),
+]
+HEALTH_CACHE = {"at": 0.0, "v": None}
+
+
+def health_public():
+    now = time.time()
+    if HEALTH_CACHE["v"] is not None and now - HEALTH_CACHE["at"] < 20:
+        return HEALTH_CACHE["v"]
+    try:
+        out, _ = run(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}"], timeout=20)
+    except Exception:
+        out = ""
+    cs = {}
+    for line in out.splitlines():
+        p = line.split("\t")
+        if len(p) >= 3:
+            cs[p[0]] = (p[1] == "running" and "unhealthy" not in p[2])
+    try:
+        with open("/var/lib/hwl-sleep/phase") as f:
+            phase = (f.read().strip() or "day")
+    except Exception:
+        phase = "day"
+    if phase not in ("day", "maint", "sleep", "deep"):
+        phase = "day"
+    st = state_public()
+    services = []
+    for key, name, names in HEALTH_GROUPS:
+        ok = [n for n in names if cs.get(n)]
+        if len(ok) == len(names):
+            state = "up"
+        elif st["lock"]:
+            state = "lockdown"
+        elif st["restarting"]:
+            state = "restarting"
+        elif phase in ("sleep", "deep"):
+            state = "asleep"
+        elif not cs:
+            state = "unknown"
+        else:
+            state = "down" if not ok else "partly"
+        services.append({"id": key, "name": name, "state": state})
+    v = {"at": int(now), "phase": phase, "lock": st["lock"], "restarting": st["restarting"], "msg": st["msg"], "services": services}
+    HEALTH_CACHE.update(at=now, v=v)
+    return v
+
+
 def rec_status():
     st = state_public()
     out, _ = run(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}"], timeout=20)
@@ -723,6 +779,15 @@ class H(BaseHTTPRequestHandler):
                          ("X-Robots-Tag", "noindex, nofollow"), ("Referrer-Policy", "no-referrer"),
                          ("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")):
                 self.send_header(k, v)
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            return self.wfile.write(b)
+        if self.path.split("?")[0].rstrip("/") in ("/hwl-admin/health", "/health"):
+            b = json.dumps(health_public()).encode()   # public on purpose: the status page reads it
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             return self.wfile.write(b)
