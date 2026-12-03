@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# HWL Absorb command line.  Talks to your database with psql.
+#   Where:  ABSORB_PSQL="psql postgres://..."  (default: psql "$DATABASE_URL")
+#           e.g. self-hosted Supabase: ABSORB_PSQL="docker exec -i supabase-db psql -U supabase_admin -d postgres"
+# Values are passed as psql variables, never pasted into SQL, so odd input can't run as SQL.
+set -euo pipefail
+P=${ABSORB_PSQL:-psql "${DATABASE_URL:-}"}
+run() { $P -X -P pager=off -v ON_ERROR_STOP=1 "$@"; }
+use() { cat <<'U'
+absorb doctor                         holes in your database, worst first
+absorb log [N]                        the last N events (default 30)
+absorb watch                          run the watcher once (normally every minute)
+absorb guards                         what's guarded
+absorb guard TABLE COLUMN [options]   put a safety net on a number column
+    --owner COL       whose number it is (default id)
+    --max N           highest balance            --step N    biggest single rise
+    --hour N          most it can rise an hour   --alarm N   alarm when everyone together gets more in an hour
+    --ledger          rows are + / - amounts, not one balance
+    --only-if SQL     only guard changes where this is true, e.g. "key like 'gift:%'"
+absorb unguard TABLE COLUMN
+absorb frozen | unfreeze WHO
+absorb sessions [EMAIL|admins]        where people are signed in (Supabase)
+absorb signout EMAIL                  sign someone out everywhere (Supabase)
+absorb set KEY VALUE                  admin_session_hours N | admin_session_match '%@school.org' | alarm_freezes on|off
+absorb admins | admin-add EMAIL | admin-remove EMAIL
+U
+}
+cmd=${1:-}; shift || true
+case "$cmd" in
+  doctor)  run -c "select level, problem, thing, fix from absorb.doctor() order by 1, 3" ;;
+  log)     n=${1:-30}; [[ "$n" =~ ^[0-9]{1,5}$ ]] || n=30
+           run -c "select id, at, severity, kind, who, detail from absorb.events order by id desc limit $n" ;;
+  watch)   run -c "select * from absorb.watch()" ;;
+  guards)  run -c "select tbl, col, mode, owner_col, max_value, max_step, max_per_hour, alarm_per_hour, only_if from absorb.guards order by 1, 2" ;;
+  frozen)  run -c "select * from absorb.frozen order by at desc" ;;
+  unfreeze) [ $# -eq 1 ] || { use; exit 1; }; echo "select absorb.unfreeze(:'w');" | run -v w="$1" ;;
+  unguard) [ $# -eq 2 ] || { use; exit 1; }; echo "select absorb.unguard(:'t', :'c');" | run -v t="$1" -v c="$2" ;;
+  sessions) echo "select * from absorb.sessions(:'w');" | run -v w="${1:-admins}" ;;
+  signout) [ $# -eq 1 ] || { use; exit 1; }; echo "select absorb.signout(:'w') as sessions_ended;" | run -v w="$1" ;;
+  set)     [ $# -eq 2 ] || { use; exit 1; }; echo "select absorb.set(:'k', :'v');" | run -v k="$1" -v v="$2" ;;
+  admins)  run -c "select who from absorb.admins order by 1" ;;
+  admin-add)    [ $# -eq 1 ] || { use; exit 1; }; echo "insert into absorb.admins values (lower(:'w')) on conflict do nothing;" | run -v w="$1" ;;
+  admin-remove) [ $# -eq 1 ] || { use; exit 1; }; echo "delete from absorb.admins where who = lower(:'w');" | run -v w="$1" ;;
+  guard)
+    [ $# -ge 2 ] || { use; exit 1; }
+    t=$1 c=$2; shift 2; owner=id max= step= hour= alarm= mode=balance only=
+    while [ $# -gt 0 ]; do case "$1" in
+      --owner) owner=$2; shift 2;; --max) max=$2; shift 2;; --step) step=$2; shift 2;; --hour) hour=$2; shift 2;;
+      --alarm) alarm=$2; shift 2;; --ledger) mode=ledger; shift;; --only-if) only=$2; shift 2;;
+      *) echo "unknown option $1"; use; exit 1;; esac; done
+    for n in "$max" "$step" "$hour" "$alarm"; do [[ -z "$n" || "$n" =~ ^[0-9]+$ ]] || { echo "numbers only: $n"; exit 1; }; done
+    echo "select absorb.guard(:'t', :'c', owner_col => :'o', max_value => nullif(:'mx','')::numeric, max_step => nullif(:'st','')::numeric,
+            max_per_hour => nullif(:'hr','')::numeric, mode => :'md', only_if => nullif(:'oi',''), alarm_per_hour => nullif(:'al','')::numeric);" |
+      run -v t="$t" -v c="$c" -v o="$owner" -v mx="$max" -v st="$step" -v hr="$hour" -v md="$mode" -v oi="$only" -v al="$alarm" ;;
+  ""|-h|--help|help) use ;;
+  *) echo "unknown command: $cmd"; use; exit 1 ;;
+esac
