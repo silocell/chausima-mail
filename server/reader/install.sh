@@ -17,7 +17,20 @@ mkdir -p $O /etc/hwl-reader
 install -m 644 "$HERE/reader.py" $O/reader.py
 
 say "ScrapeGraphAI (first time: a few minutes)"
-[ -x $O/venv/bin/python ] || python3 -m venv $O/venv
+# ScrapeGraphAI 2.x needs Python 3.12+. Oracle Linux 9's own python3 is 3.9, so use Oracle's python3.12 package.
+PY=""
+for c in python3.13 python3.12; do command -v $c >/dev/null 2>&1 && { PY=$(command -v $c); break; }; done
+if [ -z "$PY" ]; then
+  echo "installing Python 3.12 from Oracle Linux's own packages"
+  dnf install -y -q python3.12 python3.12-pip >/dev/null 2>&1 || dnf install -y -q python3.12 >/dev/null
+  PY=$(command -v python3.12) || { echo "Couldn't install Python 3.12 - tell Claude"; exit 1; }
+fi
+echo "using $($PY --version)"
+# a venv made earlier with the old Python is rebuilt
+if [ -x $O/venv/bin/python ] && ! $O/venv/bin/python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
+  mv $O/venv $O/venv.old-python && echo "old venv moved aside" && rm -rf $O/venv.old-python
+fi
+[ -x $O/venv/bin/python ] || $PY -m venv $O/venv
 $O/venv/bin/pip install -q --upgrade pip >/dev/null
 $O/venv/bin/pip install -q "scrapegraphai==2.3.1" langchain-openai
 $O/venv/bin/python -c "import scrapegraphai, langchain_openai; print('ScrapeGraphAI', scrapegraphai.__version__ if hasattr(scrapegraphai,'__version__') else 'ok')"
