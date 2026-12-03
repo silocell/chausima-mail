@@ -154,7 +154,12 @@ Deno.serve(async (req) => {
     const amount = Number(body.amount);
     if (!Number.isInteger(amount) || amount < 1 || amount > MAX) return json({ error: `Give a whole number from 1 to ${MAX.toLocaleString()}.` }, 400);
     if (!(await who(id))) return json({ error: "No such account." }, 404);
-    if (amount > BIG) { const no = await secretOk(); if (no) return no; }
+    if (amount > BIG) {
+      const no = await secretOk(); if (no) return no;
+      // HWL Absorb guards gifts over BIG: pre-approve just this one (ignored if Absorb isn't installed).
+      const { error: ae } = await db.rpc("absorb_allow", { p_who: id, p_amount: amount, p_seconds: 120, p_reason: "givepoints: " + meEmail + " typed the secret" });
+      if (ae && !/absorb_allow|does not exist|schema cache/i.test(ae.message)) console.error("absorb_allow", ae.message);
+    }
     const pounds = body.action === "givePounds";
     const { data, error } = await db.rpc(pounds ? "grant_pounds" : "grant_points", { u: id, amt: amount });
     if (error) { console.error("grant", error.message); return json({ error: "Couldn't give that." }, 500); }

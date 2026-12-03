@@ -16,7 +16,7 @@ fi
 
 # 1. Install / update
 $PSQL < "$HERE/absorb.sql"
-echo "absorb: installed"
+echo "absorb: installed (v0.2)"
 
 # 2. Admins = the HWL Admin list (one email per line). Admins pass every guard (still recorded).
 if [ -f /etc/hwl-admin/admins ]; then
@@ -27,9 +27,14 @@ if [ -f /etc/hwl-admin/admins ]; then
   echo "absorb: admins = $($PSQL -Atc 'select string_agg(who, $$, $$) from absorb.admins')"
 fi
 
+# 2b. The Launchpad's own settings (gift guards, school sign-ins)
+$PSQL < "$HERE/heh.sql" >/dev/null && echo "absorb: Launchpad gift guards on, school admin sign-ins end after 8 hours"
+
 # 3. Helper commands
-install -m 755 "$HERE/absorb-cli" /usr/local/bin/absorb
-echo "absorb: command 'sudo absorb' ready (doctor | log | frozen | unfreeze ID | guard ... | unguard ...)"
+install -m 755 "$HERE/absorb-cli-generic" /usr/local/lib/absorb-cli
+printf '#!/bin/sh\nABSORB_PSQL="docker exec -i supabase-db psql -U supabase_admin -d postgres" exec /usr/local/lib/absorb-cli "$@"\n' > /usr/local/bin/absorb
+chmod 755 /usr/local/bin/absorb; ln -sf /usr/local/bin/absorb /usr/bin/absorb
+echo "absorb: command 'sudo absorb' ready (sudo absorb help)"
 
 # 4. Watcher every minute (freezes repeat cheaters, reports over-cap balances). Logs: journalctl -u hwl-absorb-watch
 cat > /etc/systemd/system/hwl-absorb-watch.service <<'UNIT'

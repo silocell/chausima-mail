@@ -1,4 +1,4 @@
--- HWL Absorb v0.1 - a security safety net for Supabase / Postgres sites.
+-- HWL Absorb v0.2 - a security safety net for Supabase / Postgres sites.
 -- by HWL Systems. MIT licence. https://github.com/silocell/hwl-absorb
 --
 -- Safe to run again: it only adds or replaces Absorb's own things (schema "absorb"
@@ -13,6 +13,17 @@
 --   absorb.watch()    run every minute: freezes accounts that keep hitting the guard and
 --                     reports balances that are already too high.
 --   absorb_hit()      a rate limit for your edge functions (service role only).
+--
+-- New in 0.2 (after a real incident: an admin account left signed in at school was used to hand out
+-- trillions through the site's own "give rewards" tool):
+--   - ledger guards: for tables where each row is a + or - amount (a ledger), not one balance
+--   - only_if: guard just some changes, e.g. only gifts:  only_if => $$key like 'gift:%'$$
+--   - absorb.allow(): server code that has double-checked a big change (e.g. asked for a password)
+--     can pre-approve it once; everything else above the limits is still absorbed
+--   - mint alarm: warns (and can freeze) when far more is created in an hour than normal
+--   - Supabase admin sessions: see where admins are signed in, sign them out, and end admin
+--     sessions automatically after N hours (so a forgotten school login stops working)
+--   - fix: an account that is already over the cap can still SPEND (only rises are capped)
 
 begin;
 
@@ -55,6 +66,32 @@ create table if not exists absorb.guards (
   max_per_hour   numeric,                       -- most it can rise in an hour (null = no limit)
   browser_writes boolean  not null default false, -- may anon/authenticated change it directly?
   primary key (tbl, col)
+);
+
+-- 0.2: kinds of guard, filters and a per-column alarm
+alter table absorb.guards add column if not exists mode text not null default 'balance';
+alter table absorb.guards add column if not exists only_if text;           -- SQL true/false about the row; null = every change
+alter table absorb.guards add column if not exists alarm_per_hour numeric; -- all accounts together; null = no alarm
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'guards_mode_ok') then
+    alter table absorb.guards add constraint guards_mode_ok check (mode in ('balance', 'ledger'));
+  end if;
+end $$;
+
+-- Pre-approved rises (absorb.allow): used once, then gone. Only server code can add them.
+create table if not exists absorb.allowances (
+  id         bigserial primary key,
+  who        text not null,
+  amount     numeric not null check (amount > 0),
+  expires_at timestamptz not null,
+  reason     text
+);
+create index if not exists allowances_who on absorb.allowances (who, expires_at);
+
+-- Settings: absorb.set('admin_session_hours', '6') and so on
+create table if not exists absorb.settings (
+  key   text primary key,
+  value text
 );
 
 create table if not exists absorb.changes (
@@ -106,6 +143,51 @@ language plpgsql security definer set search_path = absorb, pg_temp as $$
 begin
   delete from absorb.frozen where who = p_who;
   if found then perform absorb.log('info', 'unfreeze', p_who, '{}'); end if;
+end $$;
+
+create or replace function absorb.setting(p_key text) returns text
+language sql stable security definer set search_path = absorb, pg_temp as $$
+  select value from absorb.settings where key = p_key;
+$$;
+create or replace function absorb.set(p_key text, p_value text) returns text
+language plpgsql security definer set search_path = absorb, pg_temp as $$
+begin
+  if p_key not in ('admin_session_hours', 'admin_session_match', 'alarm_freezes') then
+    raise exception 'absorb: unknown setting % (admin_session_hours, admin_session_match, alarm_freezes)', p_key;
+  end if;
+  if p_key = 'admin_session_hours' and p_value is not null and p_value <> '' and p_value !~ '^[0-9]{1,3}$' then
+    raise exception 'absorb: admin_session_hours is a whole number of hours';
+  end if;
+  if p_value is null or p_value = '' then delete from absorb.settings where key = p_key;
+  else insert into absorb.settings values (p_key, p_value) on conflict (key) do update set value = excluded.value; end if;
+  perform absorb.log('info', 'setting', null, jsonb_build_object('key', p_key, 'value', p_value));
+  return p_key || ' = ' || coalesce(nullif(p_value, ''), '(off)');
+end $$;
+
+-- absorb.allow(who, amount): let ONE rise of up to `amount` for `who` through, within p_seconds.
+-- For server code that has already double-checked it (asked for a password, a second admin...).
+create or replace function absorb.allow(p_who text, p_amount numeric, p_seconds int default 120, p_reason text default null)
+returns bigint language plpgsql security definer set search_path = absorb, pg_temp as $$
+declare i bigint;
+begin
+  if p_who is null or p_amount is null or p_amount <= 0 or p_seconds < 1 or p_seconds > 3600 then
+    raise exception 'absorb.allow: bad arguments';
+  end if;
+  insert into absorb.allowances (who, amount, expires_at, reason)
+  values (p_who, p_amount, now() + make_interval(secs => p_seconds), left(p_reason, 200)) returning id into i;
+  perform absorb.log('info', 'allow', p_who, jsonb_build_object('amount', p_amount, 'seconds', p_seconds, 'reason', p_reason));
+  return i;
+end $$;
+create or replace function absorb._use_allowance(p_who text, p_delta numeric) returns boolean
+language plpgsql security definer set search_path = absorb, pg_temp as $$
+declare a absorb.allowances;
+begin
+  delete from absorb.allowances where id = (
+    select id from absorb.allowances where who = p_who and amount >= p_delta and expires_at > now()
+     order by amount, id limit 1 for update skip locked) returning * into a;
+  if a.id is null then return false; end if;
+  perform absorb.log('info', 'allowed', p_who, jsonb_build_object('rise', p_delta, 'allowance', a.amount, 'reason', a.reason));
+  return true;
 end $$;
 
 -- ---------- the guard trigger ----------
@@ -163,14 +245,27 @@ declare
   browser  boolean := current_user in ('anon', 'authenticated');
   admin    boolean := absorb._is_admin();
   fix      jsonb := '{}'::jsonb;
+  applies  boolean;
+  ledger   boolean;
 begin
   for g in select * from absorb._guards_for(tg_relid) loop
     v_who := newj ->> g.owner_col;
     new_v := (newj ->> g.col)::numeric;
     old_v := (oldj ->> g.col)::numeric;
+    ledger := g.mode = 'ledger';
+    by_role := current_user;
     if new_v is not distinct from old_v then continue; end if;
     -- A new row starting at the bottom (e.g. 0 coins) is always fine.
-    if tg_op = 'INSERT' and (new_v is null or new_v = g.min_value) then continue; end if;
+    if tg_op = 'INSERT' and (new_v is null or new_v = case when ledger then 0 else g.min_value end) then continue; end if;
+    -- only_if: guard just the changes this filter says yes to (e.g. only gifts). If the filter itself
+    -- fails, the guard applies (safer than letting the change through).
+    if g.only_if is not null then
+      begin
+        execute format('select (%s)::boolean from (select ($1).*) r', g.only_if) into applies using new;
+      exception when others then applies := true;
+      end;
+      if not coalesce(applies, false) then continue; end if;
+    end if;
     delta := coalesce(new_v, 0) - coalesce(old_v, 0);
     why := null;
 
@@ -183,9 +278,10 @@ begin
       why := 'set to empty';
     elsif browser and not g.browser_writes then
       why := 'changed straight from the browser';
-    elsif new_v < g.min_value then
+    elsif not ledger and delta < 0 and new_v < g.min_value then
       why := 'below ' || g.min_value;
-    elsif g.max_value is not null and new_v > g.max_value then
+    elsif not ledger and delta > 0 and g.max_value is not null and new_v > g.max_value then
+      -- only rises are capped: someone already over the cap can still spend
       why := 'above the cap of ' || g.max_value;
     elsif delta > 0 and absorb._is_frozen(v_who) then
       why := 'account is frozen';
@@ -197,11 +293,18 @@ begin
       perform absorb.freeze(v_who, 'too much ' || g.col || ' too fast');
     end if;
 
+    -- Pre-approved by server code (absorb.allow)? Never for straight-from-the-browser changes.
+    if why is not null and delta > 0 and not (browser and not g.browser_writes) and absorb._use_allowance(v_who, delta) then
+      why := null;
+      by_role := by_role || ' (pre-approved)';
+    end if;
+
     if why is not null then
       perform absorb.log('absorbed', 'guard', v_who, jsonb_build_object(
         'table', g.tbl::text, 'column', g.col, 'from', old_v, 'to', new_v, 'why', why,
         'by', by_role, 'op', tg_op));
-      fix := fix || jsonb_build_object(g.col, case when tg_op = 'INSERT' then to_jsonb(g.min_value) else to_jsonb(old_v) end);
+      fix := fix || jsonb_build_object(g.col, case when tg_op = 'INSERT' then (case when ledger then to_jsonb(0) else to_jsonb(g.min_value) end)
+                                                   else to_jsonb(old_v) end);
     else
       perform absorb._record(g.tbl, g.col, v_who, old_v, new_v, by_role);
     end if;
@@ -217,26 +320,37 @@ end $$;
 create or replace function absorb.guard(
   p_tbl regclass, p_col text, owner_col text default 'id',
   max_value numeric default null, max_step numeric default null, max_per_hour numeric default null,
-  min_value numeric default 0, browser_writes boolean default false
+  min_value numeric default 0, browser_writes boolean default false,
+  mode text default 'balance', only_if text default null, alarm_per_hour numeric default null
 ) returns text language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
-declare trg text := 'absorb_guard';
+declare trg text := 'absorb_guard'; ok boolean;
 begin
+  if mode not in ('balance', 'ledger') then raise exception 'absorb: mode is balance or ledger'; end if;
+  -- Check the filter works on this table before switching it on (a broken one would guard everything).
+  if only_if is not null then
+    begin
+      execute format('select (%s)::boolean from %s limit 0', only_if, p_tbl) into ok;
+    exception when others then
+      raise exception 'absorb: only_if doesn''t work on %: %', p_tbl, sqlerrm;
+    end;
+  end if;
   if not exists (select 1 from pg_attribute where attrelid = p_tbl and attname = p_col and not attisdropped) then
     raise exception 'absorb: % has no column %', p_tbl, p_col;
   end if;
   if not exists (select 1 from pg_attribute where attrelid = p_tbl and attname = owner_col and not attisdropped) then
     raise exception 'absorb: % has no column %', p_tbl, owner_col;
   end if;
-  insert into absorb.guards (tbl, col, owner_col, min_value, max_value, max_step, max_per_hour, browser_writes)
-  values (p_tbl, p_col, owner_col, min_value, max_value, max_step, max_per_hour, browser_writes)
+  insert into absorb.guards (tbl, col, owner_col, min_value, max_value, max_step, max_per_hour, browser_writes, mode, only_if, alarm_per_hour)
+  values (p_tbl, p_col, owner_col, min_value, max_value, max_step, max_per_hour, browser_writes, mode, only_if, alarm_per_hour)
   on conflict (tbl, col) do update set owner_col = excluded.owner_col, min_value = excluded.min_value,
     max_value = excluded.max_value, max_step = excluded.max_step, max_per_hour = excluded.max_per_hour,
-    browser_writes = excluded.browser_writes;
+    browser_writes = excluded.browser_writes, mode = excluded.mode, only_if = excluded.only_if,
+    alarm_per_hour = excluded.alarm_per_hour;
   execute format('drop trigger if exists %I on %s', trg, p_tbl);
   -- "zz_" style name ordering: Postgres runs BEFORE triggers in name order; absorb_guard runs
   -- after most app triggers named a..., so it sees the final value.
   execute format('create trigger %I before insert or update on %s for each row execute function absorb._guard_row()', trg, p_tbl);
-  perform absorb.log('info', 'guard_on', null, jsonb_build_object('table', p_tbl::text, 'column', p_col));
+  perform absorb.log('info', 'guard_on', null, jsonb_build_object('table', p_tbl::text, 'column', p_col, 'mode', mode, 'only_if', only_if));
   return format('guarding %s.%s', p_tbl, p_col);
 end $$;
 
@@ -251,6 +365,57 @@ begin
   return format('stopped guarding %s.%s', p_tbl, p_col);
 end $$;
 
+-- ---------- Supabase sign-ins (auth.sessions) ----------
+-- Everything here does nothing on a plain Postgres without Supabase's auth schema.
+create or replace function absorb._has_sessions() returns boolean language sql stable as $$
+  select to_regclass('auth.sessions') is not null and to_regclass('auth.users') is not null;
+$$;
+-- Whose sessions: an email, a user id, or 'admins' (everyone in absorb.admins, optionally only
+-- emails matching the admin_session_match setting, e.g. '%@myschool.org').
+create or replace function absorb.sessions(p_who text default 'admins')
+returns table (email text, session_id uuid, created_at timestamptz, last_used timestamptz, ip text, device text)
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+begin
+  if not absorb._has_sessions() then return; end if;
+  return query execute $q$
+    select u.email::text, s.id, s.created_at, coalesce(s.refreshed_at::timestamptz, s.updated_at, s.created_at),
+           host(s.ip)::text, left(coalesce(s.user_agent, ''), 80)
+      from auth.sessions s join auth.users u on u.id = s.user_id
+     where case when $1 = 'admins'
+                then exists (select 1 from absorb.admins a where a.who = lower(u.email) or a.who = u.id::text)
+                     and lower(u.email) like coalesce(absorb.setting('admin_session_match'), '%')
+                else lower(u.email) = lower($1) or u.id::text = $1 end
+     order by u.email, s.created_at desc $q$ using p_who;
+end $$;
+create or replace function absorb._old_admin_sessions(p_age interval)
+returns table (email text, session_id uuid, created_at timestamptz, ip text)
+language sql stable security definer set search_path = absorb, pg_catalog, pg_temp as $$
+  select s.email, s.session_id, s.created_at, s.ip from absorb.sessions('admins') s where s.created_at < now() - p_age;
+$$;
+create or replace function absorb._end_session(p_id uuid) returns void
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+begin
+  if not absorb._has_sessions() then return; end if;
+  -- refresh tokens belong to the session; removing the session ends it at the next refresh
+  -- (a page that is open keeps working only until its short access token runs out, about an hour).
+  if to_regclass('auth.refresh_tokens') is not null then
+    execute 'delete from auth.refresh_tokens where session_id = $1' using p_id;
+  end if;
+  execute 'delete from auth.sessions where id = $1' using p_id;
+end $$;
+-- Sign someone out everywhere: absorb.signout('name@example.com')
+create or replace function absorb.signout(p_who text) returns int
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare r record; n int := 0;
+begin
+  if p_who is null or p_who = '' or p_who = 'admins' then raise exception 'absorb.signout: give an email or user id'; end if;
+  for r in select * from absorb.sessions(p_who) loop
+    perform absorb._end_session(r.session_id); n := n + 1;
+  end loop;
+  perform absorb.log('info', 'signout', p_who, jsonb_build_object('sessions', n));
+  return n;
+end $$;
+
 -- ---------- the watcher ----------
 -- Run every minute (pg_cron, or a systemd timer running psql). Returns what it did.
 create or replace function absorb.watch(p_window interval default '10 minutes', p_strikes int default 3)
@@ -262,6 +427,8 @@ begin
   for r in select e.who, count(*) n from absorb.events e
             where e.severity = 'absorbed' and e.at > now() - p_window and e.who is not null
               and not exists (select 1 from absorb.frozen f where f.who = e.who)
+              -- 0.2: only attempts after they were last unfrozen (else they'd be frozen again straight away)
+              and e.id > coalesce((select max(u.id) from absorb.events u where u.kind = 'unfreeze' and u.who = e.who), 0)
             group by e.who having count(*) >= p_strikes loop
     perform absorb.freeze(r.who, r.n || ' blocked attempts in ' || p_window);
     action := 'froze'; who := r.who; detail := r.n || ' blocked attempts'; return next;
@@ -279,7 +446,37 @@ begin
     end loop;
   end loop;
 
-  -- 3. Tidy: rate-limit hits older than a day, change history older than 90 days.
+  -- 3. Mint alarm: far more created in the last hour than this column should ever see.
+  for g in select * from absorb.guards where alarm_per_hour is not null loop
+    select coalesce(sum(c.delta), 0) into v from absorb.changes c
+     where c.tbl = g.tbl and c.col = g.col and c.delta > 0 and c.at > now() - interval '1 hour';
+    if v > g.alarm_per_hour and not exists (select 1 from absorb.events e where e.kind = 'mint_alarm'
+         and e.detail ->> 'table' = g.tbl::text and e.detail ->> 'column' = g.col and e.at > now() - interval '1 hour') then
+      select c.who, sum(c.delta) s into r from absorb.changes c
+       where c.tbl = g.tbl and c.col = g.col and c.delta > 0 and c.at > now() - interval '1 hour'
+       group by c.who order by 2 desc limit 1;
+      perform absorb.log('warn', 'mint_alarm', r.who, jsonb_build_object('table', g.tbl::text, 'column', g.col,
+        'created_last_hour', v, 'alarm', g.alarm_per_hour, 'top_receiver', r.who, 'top_amount', r.s));
+      action := 'mint alarm'; who := r.who; detail := g.tbl || '.' || g.col || ': ' || v || ' created in the last hour'; return next;
+      if absorb.setting('alarm_freezes') = 'on' and r.who is not null then
+        perform absorb.freeze(r.who, 'mint alarm on ' || g.col);
+        action := 'froze'; detail := 'top receiver during a mint alarm'; return next;
+      end if;
+    end if;
+  end loop;
+
+  -- 4. Admin sessions older than admin_session_hours end (Supabase), so a forgotten login stops working.
+  v := nullif(absorb.setting('admin_session_hours'), '')::numeric;
+  if v is not null and v > 0 then
+    for r in select * from absorb._old_admin_sessions(make_interval(hours => v::int)) loop
+      perform absorb._end_session(r.session_id);
+      perform absorb.log('info', 'session_ended', r.email, jsonb_build_object('session', r.session_id, 'started', r.created_at, 'ip', r.ip));
+      action := 'signed out'; who := r.email; detail := 'admin session older than ' || v || 'h (from ' || coalesce(r.ip, '?') || ')'; return next;
+    end loop;
+  end if;
+
+  -- 5. Tidy: rate-limit hits older than a day, change history older than 90 days, used-up allowances.
+  delete from absorb.allowances where expires_at < now();
   delete from absorb.hits where at < now() - interval '1 day';
   delete from absorb.changes where at < now() - interval '90 days';
 end $$;
@@ -425,6 +622,45 @@ begin
     fix := format('select absorb.guard(%L, %L, owner_col => ''id'', max_value => ..., max_step => ...);', p_schema || '.' || r.relname, r.attname);
     return next;
   end loop;
+
+  -- G. (0.2) Guards that don't limit anything.
+  for r in select g.tbl, g.col from absorb.guards g
+            where g.max_value is null and g.max_step is null and g.max_per_hour is null and g.alarm_per_hour is null loop
+    level := '3 check'; problem := 'This guard only blocks browser writes - it has no limits set';
+    thing := r.tbl::text || '.' || r.col;
+    fix := 'Set max_step / max_per_hour (and alarm_per_hour) with absorb.guard(...)';
+    return next;
+  end loop;
+
+  -- H. (0.2) Admin sign-ins: old or on lots of devices. A forgotten admin login is a skeleton key.
+  if absorb._has_sessions() then
+    for r in select s.email, count(*) n, min(s.created_at) oldest from absorb.sessions('admins') s group by 1 loop
+      if r.n > 3 or r.oldest < now() - interval '7 days' then
+        level := '2 medium';
+        problem := format('Admin is signed in on %s device(s), oldest since %s', r.n, to_char(r.oldest, 'DD Mon HH24:MI'));
+        thing := r.email;
+        fix := format('select absorb.signout(%L);  and/or  select absorb.set(''admin_session_hours'', ''8'');', r.email);
+        return next;
+      end if;
+    end loop;
+    if absorb.setting('admin_session_hours') is null and exists (select 1 from absorb.admins) then
+      level := '4 tip'; problem := 'Admin sign-ins never expire';
+      thing := 'absorb.settings';
+      fix := 'select absorb.set(''admin_session_hours'', ''8'');  -- the watcher then ends admin sessions older than 8 hours';
+      return next;
+    end if;
+  end if;
+end $$;
+
+-- For edge functions (service role) that have double-checked a big change: select public.absorb_allow(who, amount, seconds, reason)
+create or replace function public.absorb_allow(p_who text, p_amount numeric, p_seconds int default 120, p_reason text default null)
+returns bigint language sql security definer set search_path = absorb, pg_temp as $$
+  select absorb.allow(p_who, p_amount, p_seconds, p_reason);
+$$;
+revoke all on function public.absorb_allow(text, numeric, int, text) from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.absorb_allow(text,numeric,int,text) from anon, authenticated'; end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then execute 'grant execute on function public.absorb_allow(text,numeric,int,text) to service_role'; end if;
 end $$;
 
 -- Only the database owner / service role uses these.
@@ -445,7 +681,7 @@ do $$ declare r text; begin
   foreach r in array array['anon', 'authenticated', 'service_role'] loop
     if exists (select 1 from pg_roles where rolname = r) then
       execute format('grant usage on schema absorb to %I', r);
-      execute format('grant execute on function absorb._guard_row(), absorb._is_admin(), absorb._guards_for(oid), absorb._is_frozen(text), absorb._hour_sum(regclass, text, text), absorb._record(regclass, text, text, numeric, numeric, text), absorb.log(text, text, text, jsonb), absorb.freeze(text, text) to %I', r);
+      execute format('grant execute on function absorb._guard_row(), absorb._is_admin(), absorb._guards_for(oid), absorb._is_frozen(text), absorb._hour_sum(regclass, text, text), absorb._record(regclass, text, text, numeric, numeric, text), absorb.log(text, text, text, jsonb), absorb.freeze(text, text), absorb._use_allowance(text, numeric) to %I', r);
     end if;
   end loop;
 end $$;
