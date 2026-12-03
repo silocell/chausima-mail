@@ -770,8 +770,10 @@ Deno.serve(async (req) => {
       richCache = { at: Date.now(), rows };
     }
     const name = new Map(ppl.map((p) => [p.id, p.name]));
-    const rows = richCache.rows;
-    const top = rows.slice(0, 10).map((r, i) => ({ rank: i + 1, name: name.get(r.id) ?? "A player", worth: r.worth, me: r.id === uid }));
+    // Only real, named accounts: test (sandbox) accounts and deleted accounts are left out, not shown as "A player".
+    // (A test account still sees itself.)
+    const rows = richCache.rows.filter((r) => name.has(r.id) || r.id === uid);
+    const top = rows.slice(0, 10).map((r, i) => ({ rank: i + 1, name: name.get(r.id) ?? "You", worth: r.worth, me: r.id === uid }));
     const at = rows.findIndex((r) => r.id === uid);
     return json({ top, me: at < 0 ? null : { rank: at + 1, of: rows.length, ...rows[at], id: undefined } });
   }
