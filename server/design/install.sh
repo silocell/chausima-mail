@@ -2,7 +2,7 @@
 # Chausima Design at https://design.chausima.com
 #   Free design apps (ArtCraft's Crafting Apps: MIT or Apache-2.0) that run in the browser, plus
 #   desktop downloads. Plain files only: no database, no accounts, nothing runs on the server.
-#   The apps are served exactly as released (ArtCraft allows its branding only unmodified).
+#   The apps are served as released, with the Chausima logo where each app shows its icon (logo.py).
 # Needs DNS at GoDaddy:  A  design  140.238.91.12
 # Safe to re-run. Checks for new app versions every night at 05:10. Never touches the firewall.
 #   Run:  sudo bash install.sh
@@ -16,6 +16,10 @@ say "files"
 mkdir -p $R/apps /usr/local/lib/chausima-design
 install -m 644 "$HERE/site/index.html" $R/index.html
 install -m 755 "$HERE/fetch.py" /usr/local/lib/chausima-design/fetch.py
+install -m 644 "$HERE/logo.py" /usr/local/lib/chausima-design/logo.py
+mkdir -p /usr/local/lib/chausima-design/logo
+install -m 644 "$HERE"/logo/*.png "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
+install -m 644 "$HERE/logo/chausima.svg" $R/chausima.svg
 
 say "apps (first time: about 100 MB, a minute or two)"
 python3 /usr/local/lib/chausima-design/fetch.py $R
@@ -81,6 +85,6 @@ echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://design.chausim
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
-    print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
+    print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   Chausima logo: {'yes' if a.get('rebranded') else 'no'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
 echo "Done. Open https://design.chausima.com"
