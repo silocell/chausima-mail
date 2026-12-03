@@ -36,8 +36,8 @@ q -c "select kind, status, count(*), sum(amount) from public.bank_bills group by
   echo "== containers"; docker ps -a --format '{{.Names}}: {{.Status}}'
   echo "== services"; systemctl is-active hwl-admin hwl-emergency caddy docker hwl-sleep.timer hwl-absorb-watch.timer hwl-reader 2>&1
   echo "== timers"; systemctl list-timers --all --no-pager | head -40
-  echo "== sleep"; hwl-sleep status 2>&1
-  echo "== admin code / passphrase (status only)"; hwl-admin-pin --status 2>&1; hwl-admin-pin --admins 2>&1
+  echo "== sleep"; /usr/local/bin/hwl-sleep status 2>&1
+  echo "== admin code / passphrase (status only)"; /usr/local/bin/hwl-admin-pin --status 2>&1; /usr/local/bin/hwl-admin-pin --admins 2>&1
   echo "== disk"; df -h / /mnt/launchpad-data; free -h
   echo "== ssh key expiry"; awk '{for(i=1;i<=NF;i++) if($i ~ /expiry-time/) print $i, $NF}' /home/opc/.ssh/authorized_keys
   echo "== web addresses (Caddy site names only)"; grep -E '^[^ #].*\{' /etc/caddy/Caddyfile | grep -v hwl-emergency
