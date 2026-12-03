@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only: collects the Shop money code + database rules + biggest balances/money moves (ids only) into ~/hwlbug.tgz
 # Run as opc:  bash collect.sh
-D=/tmp/hwlbug; rm -rf $D; mkdir -p $D
+D=/tmp/hwlbug; sudo rm -rf $D; mkdir -p $D
 F=/home/opc/supabase/volumes/functions
 sudo ls $F > $D/functions.txt
 for f in profile levelup admin; do sudo cp $F/$f/index.ts $D/$f.ts 2>/dev/null || echo "no $f" >> $D/functions.txt; done
