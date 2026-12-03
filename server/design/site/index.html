@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chausima Design</title>
+<meta name="description" content="Free design apps from Chausima: photos, vectors, page layout, PDFs, video and motion. In your browser or on your computer.">
+<link rel="icon" href="https://chausima.com/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://chausima.com/apps.js" defer></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#17245c; --text:#232838; --soft:#5f6680; --line:#e4e7f0; --well:#f3f5fa;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1424;--ink:#e9ecf8;--text:#e3e6f0;--soft:#a2a9c2;--line:#263050;--well:#18203a;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 var(--body)}
+a{color:inherit}
+:focus-visible{outline:3px solid #1f4fd8;outline-offset:3px;border-radius:10px}
+[hidden]{display:none!important}
+
+.top{display:flex;align-items:center;gap:10px;padding:14px 20px}
+.top .sp{flex:1}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 1.25rem/1 var(--display);letter-spacing:-.02em}
+.brand svg{width:30px;height:30px}
+
+main{max-width:1060px;margin:0 auto;padding:0 20px 64px}
+.intro{padding:40px 0 34px}
+.intro h1{max-width:13ch}
+h1{font:800 clamp(2.5rem,7vw,4.2rem)/.98 var(--display);letter-spacing:-.045em;color:var(--ink);margin:0 0 16px}
+.intro p{margin:0;color:var(--soft);font-size:1.1rem;max-width:44ch}
+
+/* the bench: each app is a tool laid out on the table */
+.bench{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin:0;padding:0;list-style:none}
+.tool{position:relative;border:1.5px solid var(--line);border-radius:22px;padding:22px 22px 20px;display:grid;grid-template-columns:64px 1fr;gap:4px 16px;align-items:start;align-content:start;background:var(--bg)}
+.tool .mark{grid-row:span 2;width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:var(--c);color:#fff}
+.tool .mark svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tool h2{margin:2px 0 0;font:700 1.45rem/1.1 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.tool p{margin:0;color:var(--soft);font-size:.98rem}
+.tool .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:700 .98rem var(--body);text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:none;cursor:pointer}
+.btn.go{background:var(--c);border-color:var(--c);color:#fff}
+.btn:hover{border-color:var(--c)}
+.btn.go:hover{filter:brightness(1.08)}
+.tool .ver{position:absolute;top:18px;right:20px;font-size:.8rem;color:var(--soft)}
+.more{font-size:.9rem;color:var(--soft);grid-column:1/-1;margin-top:8px}
+.more a{color:var(--soft)}
+
+.empty{border:1.5px dashed var(--line);border-radius:22px;padding:28px;color:var(--soft)}
+
+.how{margin-top:56px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px;border-top:1.5px solid var(--line);padding-top:32px}
+.how h3{font:700 1.15rem/1.2 var(--display);color:var(--ink);margin:0 0 6px}
+.how p{margin:0;color:var(--soft)}
+.how a{color:var(--ink)}
+
+footer{max-width:1060px;margin:0 auto;padding:24px 20px 40px;color:var(--soft);font-size:.88rem;border-top:1.5px solid var(--line)}
+footer a{color:var(--soft)}
+@media (max-width:520px){.tool{grid-template-columns:52px 1fr}.tool .mark{width:52px;height:52px;border-radius:15px}.tool .ver{position:static;grid-column:2}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#17245c"/><path d="M10 22l7-12 5 8" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="11" r="2.4" fill="#c8312b"/></svg>
+    Chausima Design
+  </a>
+  <span class="sp"></span>
+  <span data-chausima-apps></span>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>Make something good-looking.</h1>
+    <p>Free apps for pictures, posters, magazines, PDFs and videos. They run right here in your browser, or you can install them on your computer.</p>
+  </section>
+
+  <ul class="bench" id="bench" aria-live="polite"><li class="empty">Getting the apps ready…</li></ul>
+
+  <section class="how">
+    <div>
+      <h3>Your work stays with you</h3>
+      <p>The apps run on your own device. Nothing you make is uploaded. Use Save or Export to keep a copy before you close the tab.</p>
+    </div>
+    <div>
+      <h3>Put it in the Suite</h3>
+      <p>Saved something? Add it to a doc, slide or folder in <a href="https://suite.chausima.com/">Chausima Suite</a> to share it with your class.</p>
+    </div>
+    <div>
+      <h3>Early versions</h3>
+      <p>These apps are new and still growing. Work on copies of important files, and save often.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  The apps on this page are made by the ArtCraft team and contributors and shared under the MIT or Apache-2.0 licence. Each app's licence is in its folder, and its source code is linked under it.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var ICONS = {
+    photo:  '<rect x="4" y="6" width="24" height="20" rx="3"/><circle cx="12" cy="13" r="2.6"/><path d="M4.5 23l7-7 5 5 4-4 7 7"/>',
+    vector: '<path d="M6 25C9 12 15 8 26 7"/><rect x="3.5" y="22.5" width="5" height="5" rx="1"/><rect x="23.5" y="4.5" width="5" height="5" rx="1"/><path d="M8.5 25H18M26 9.5V16"/>',
+    layout: '<rect x="5" y="4" width="22" height="24" rx="2"/><path d="M9 9h14M9 13h6M9 17h6M9 21h6"/><rect x="18" y="13" width="5" height="9" rx="1"/>',
+    pdf:    '<path d="M9 4h10l6 6v18H9z"/><path d="M19 4v6h6M12.5 17h9M12.5 21h9M12.5 13h4"/>',
+    video:  '<rect x="4" y="8" width="18" height="16" rx="3"/><path d="M22 14l6-4v12l-6-4"/>',
+    motion: '<path d="M5 22c4 0 5-12 9-12s4 9 7 9 3-6 6-6"/><circle cx="14" cy="10" r="2"/><circle cx="27" cy="13" r="2"/>',
+    photos: '<rect x="8" y="8" width="20" height="16" rx="3"/><path d="M4 20V7a3 3 0 0 1 3-3h15"/><path d="M8.5 21l6-5 4 3 3-2 6 4"/>'
+  };
+  var OS = (function(){ var u = navigator.userAgent || ""; if (/CrOS/.test(u)) return "chromeos"; if (/Android|iPhone|iPad/.test(u)) return "mobile";
+    if (/Win/.test(u)) return "windows"; if (/Mac/.test(u)) return "mac"; if (/Linux/.test(u)) return "linux"; return ""; })();
+  var OS_NAME = { windows:"Windows", mac:"Mac", linux:"Linux" };
+
+  function el(t, cls, txt){ var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function link(text, href, cls, ext){ var a = el("a", cls, text); a.href = href; if (ext) a.rel = "noopener"; return a; }
+
+  function tool(a){
+    var li = el("li", "tool"); li.style.setProperty("--c", a.colour);
+    var mark = el("div", "mark"); mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML = '<svg viewBox="0 0 32 32">' + (ICONS[a.id] || ICONS.photo) + '</svg>';
+    li.appendChild(mark);
+    li.appendChild(el("h2", null, a.name));
+    li.appendChild(el("p", null, a.blurb));
+    if (a.version) li.appendChild(el("span", "ver", a.version.replace(/^v/, "").replace(/-.*/, "") + (a.test_release ? " test" : "")));
+    var acts = el("div", "acts");
+    if (a.web) acts.appendChild(link("Open in browser", a.web, "btn go"));
+    var d = a.downloads || {};
+    var mine = d[OS];
+    if (mine) acts.appendChild(link("Get it for " + OS_NAME[OS] + " (" + mine.mb + " MB)", mine.url, "btn", true));
+    li.appendChild(acts);
+    var others = Object.keys(OS_NAME).filter(function(k){ return d[k] && k !== OS; });
+    if (others.length || a.source) {
+      var more = el("div", "more");
+      if (others.length) {
+        more.appendChild(document.createTextNode("Also for "));
+        others.forEach(function(k, i){ if (i) more.appendChild(document.createTextNode(i === others.length - 1 ? " and " : ", "));
+          more.appendChild(link(OS_NAME[k], d[k].url, null, true)); });
+        more.appendChild(document.createTextNode(". "));
+      }
+      if (a.web && a.licences && a.licences.length) { more.appendChild(link("Licence", a.web + a.licences[0])); more.appendChild(document.createTextNode(", ")); }
+      more.appendChild(link(more.childNodes.length ? "source code" : "Source code", a.source, null, true));
+      li.appendChild(more);
+    }
+    return li;
+  }
+
+  var bench = document.getElementById("bench");
+  fetch("/apps.json", { cache: "no-cache" }).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(j){
+    var list = (j.apps || []).filter(function(a){ return a.web || (a.downloads && Object.keys(a.downloads).length); });
+    bench.textContent = "";
+    if (!list.length) { bench.appendChild(el("li", "empty", "No apps are installed yet. Check back soon.")); return; }
+    list.forEach(function(a){ bench.appendChild(tool(a)); });
+  }).catch(function(){
+    bench.textContent = ""; bench.appendChild(el("li", "empty", "Couldn't load the list of apps. Refresh the page to try again."));
+  });
+})();
+</script>
+</body>
+</html>
