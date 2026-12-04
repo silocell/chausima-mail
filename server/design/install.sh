@@ -2,7 +2,8 @@
 # Chausima Design at https://design.chausima.com
 #   Free design apps (ArtCraft's Crafting Apps: MIT or Apache-2.0) that run in the browser, plus
 #   desktop downloads. Plain files only: no database, no accounts, nothing runs on the server.
-#   The apps are served as released, with the Chausima logo where each app shows its icon (logo.py).
+#   The apps are served exactly as released, with their own icons. Chausima Design's own page carries the
+#   Chausima Design logo; ArtCraft is credited in plain text.
 # Needs DNS at GoDaddy:  A  design  140.238.91.12
 # Safe to re-run. Checks for new app versions every night at 05:10. Never touches the firewall.
 #   Run:  sudo bash install.sh
@@ -95,6 +96,6 @@ echo "design.civilinitiatives.org -> $(curl -s -o /dev/null -w '%{http_code} %{r
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
-    print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   Chausima logo: {'yes' if a.get('rebranded') else 'no'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
+    print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   as released, own icon: {'yes' if a.get('as_released') and not a.get('rebranded') else 'NO'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
 echo "Done. Open https://design.chausima.com"
