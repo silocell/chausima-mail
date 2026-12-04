@@ -1,4 +1,4 @@
--- HWL Absorb v0.2 - a security safety net for Supabase / Postgres sites.
+-- HWL Absorb v0.3 - a security safety net for Supabase / Postgres sites.
 -- by HWL Systems. MIT licence. https://github.com/silocell/hwl-absorb
 --
 -- Safe to run again: it only adds or replaces Absorb's own things (schema "absorb"
@@ -24,6 +24,18 @@
 --   - Supabase admin sessions: see where admins are signed in, sign them out, and end admin
 --     sessions automatically after N hours (so a forgotten school login stops working)
 --   - fix: an account that is already over the cap can still SPEND (only rises are capped)
+--
+-- New in 0.3 - auto-ban:
+--   - public.absorb_offence(ip, kind, weight): your server code reports a bad attempt (wrong password,
+--     a scanner probing /.env ...). absorb_hit(key, max, secs, ip) reports one too when a limit trips.
+--   - absorb.watch() bans an address once its points in ban_window_minutes reach ban_points. Bans are
+--     timed (ban_minutes, doubling for repeat offenders up to ban_max_minutes) and lift by themselves.
+--   - shared networks are protected: a school, office or mobile network puts many people behind ONE
+--     address, so an address that many different accounts sign in from (shared_ip_users, Supabase) or
+--     that is on the never-ban list is never banned - its offences are logged and the ACCOUNTS are
+--     dealt with instead (guards, freezes, sign-in limits).
+--   - absorb-banner (host side) puts bans into the firewall as runtime rules that expire by themselves:
+--     firewalld (never a full reload), else nftables; plus Docker's DOCKER-USER chain if present.
 
 begin;
 
@@ -152,11 +164,19 @@ $$;
 create or replace function absorb.set(p_key text, p_value text) returns text
 language plpgsql security definer set search_path = absorb, pg_temp as $$
 begin
-  if p_key not in ('admin_session_hours', 'admin_session_match', 'alarm_freezes') then
-    raise exception 'absorb: unknown setting % (admin_session_hours, admin_session_match, alarm_freezes)', p_key;
+  if p_key not in ('admin_session_hours', 'admin_session_match', 'alarm_freezes',
+                   'autoban', 'ban_points', 'ban_window_minutes', 'ban_minutes', 'ban_max_minutes', 'shared_ip_users') then
+    raise exception 'absorb: unknown setting % (admin_session_hours, admin_session_match, alarm_freezes, autoban, ban_points, ban_window_minutes, ban_minutes, ban_max_minutes, shared_ip_users)', p_key;
   end if;
   if p_key = 'admin_session_hours' and p_value is not null and p_value <> '' and p_value !~ '^[0-9]{1,3}$' then
     raise exception 'absorb: admin_session_hours is a whole number of hours';
+  end if;
+  if p_key in ('ban_points', 'ban_window_minutes', 'ban_minutes', 'ban_max_minutes', 'shared_ip_users')
+     and p_value is not null and p_value <> '' and p_value !~ '^[0-9]{1,6}$' then
+    raise exception 'absorb: % is a whole number', p_key;
+  end if;
+  if p_key in ('autoban', 'alarm_freezes') and p_value is not null and p_value not in ('on', 'off', '') then
+    raise exception 'absorb: % is on or off', p_key;
   end if;
   if p_value is null or p_value = '' then delete from absorb.settings where key = p_key;
   else insert into absorb.settings values (p_key, p_value) on conflict (key) do update set value = excluded.value; end if;
@@ -475,7 +495,12 @@ begin
     end loop;
   end if;
 
-  -- 5. Tidy: rate-limit hits older than a day, change history older than 90 days, used-up allowances.
+  -- 5. (0.3) Auto-ban: offence points -> timed bans (shared networks are never banned)
+  for r in select * from absorb._autoban() loop
+    action := r.action; who := r.who; detail := r.detail; return next;
+  end loop;
+
+  -- 6. Tidy: rate-limit hits older than a day, change history older than 90 days, used-up allowances.
   delete from absorb.allowances where expires_at < now();
   delete from absorb.hits where at < now() - interval '1 day';
   delete from absorb.changes where at < now() - interval '90 days';
@@ -661,6 +686,210 @@ revoke all on function public.absorb_allow(text, numeric, int, text) from public
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.absorb_allow(text,numeric,int,text) from anon, authenticated'; end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then execute 'grant execute on function public.absorb_allow(text,numeric,int,text) to service_role'; end if;
+end $$;
+
+
+-- ---------- auto-ban (0.3) ----------
+create table if not exists absorb.offences (
+  id     bigserial primary key,
+  at     timestamptz not null default now(),
+  ip     inet not null,
+  kind   text not null,
+  weight int  not null default 1 check (weight between 1 and 100),
+  who    text
+);
+create index if not exists offences_ip on absorb.offences (ip, at desc);
+
+-- state: pending (waiting for the banner) -> active (in the firewall) -> lifting -> done
+create table if not exists absorb.bans (
+  id      bigserial primary key,
+  ip      inet not null,
+  at      timestamptz not null default now(),
+  until   timestamptz not null,
+  reason  text,
+  source  text not null default 'auto',
+  state   text not null default 'pending' check (state in ('pending', 'active', 'lifting', 'done'))
+);
+create index if not exists bans_open on absorb.bans (ip) where state <> 'done';
+
+-- Never banned: private ranges, and shared networks you name (a school, an office).
+create table if not exists absorb.never_ban (
+  net  cidr primary key,
+  note text
+);
+insert into absorb.never_ban values
+  ('127.0.0.0/8', 'this machine'), ('10.0.0.0/8', 'private'), ('172.16.0.0/12', 'private'),
+  ('192.168.0.0/16', 'private'), ('100.64.0.0/10', 'carrier-grade NAT'), ('169.254.0.0/16', 'link-local'),
+  ('::1/128', 'this machine'), ('fc00::/7', 'private'), ('fe80::/10', 'link-local')
+on conflict do nothing;
+
+insert into absorb.settings values ('ban_points', '20'), ('ban_window_minutes', '15'), ('ban_minutes', '60'),
+  ('ban_max_minutes', '1440'), ('shared_ip_users', '5'), ('autoban', 'on')
+on conflict do nothing;
+
+create or replace function absorb._num(p_key text, p_default numeric) returns numeric
+language sql stable set search_path = absorb, pg_temp as $$
+  select coalesce(nullif(absorb.setting(p_key), '')::numeric, p_default);
+$$;
+
+create or replace function absorb._never(p_ip inet) returns boolean
+language sql stable set search_path = absorb, pg_temp as $$
+  select exists (select 1 from absorb.never_ban n where p_ip <<= n.net);
+$$;
+
+-- How many different accounts have signed in from this address lately (Supabase). Many = a shared network.
+-- Looks at sign-in sessions and, if there, the sign-in audit log (which keeps addresses even when
+-- sessions were made behind a proxy).
+create or replace function absorb._ip_users(p_ip inet) returns int
+language plpgsql stable security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare n int := 0; m int := 0;
+begin
+  if absorb._has_sessions() then
+    execute 'select count(distinct user_id) from auth.sessions where ip = $1 and created_at > now() - interval ''30 days'''
+      into n using p_ip;
+  end if;
+  if to_regclass('auth.audit_log_entries') is not null then
+    execute 'select count(distinct payload ->> ''actor_id'') from auth.audit_log_entries
+              where ip_address = $1 and created_at > now() - interval ''30 days'' and payload ->> ''action'' in (''login'', ''token_refreshed'')'
+      into m using host(p_ip);
+  end if;
+  return greatest(coalesce(n, 0), coalesce(m, 0));
+end $$;
+
+create or replace function absorb._is_banned(p_ip inet) returns boolean
+language sql stable set search_path = absorb, pg_temp as $$
+  select exists (select 1 from absorb.bans b where b.ip = p_ip and b.state in ('pending', 'active') and b.until > now());
+$$;
+
+-- Ban by hand (or from absorb._autoban). Refuses private / never-ban addresses.
+create or replace function absorb.ban(p_ip text, p_minutes int default 60, p_reason text default null, p_source text default 'manual')
+returns text language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare a inet;
+begin
+  begin a := host(p_ip::inet)::inet; exception when others then return 'not an internet address: ' || coalesce(p_ip, ''); end;
+  if absorb._never(a) then return 'not banned: ' || host(a) || ' is on the never-ban list'; end if;
+  if p_minutes is null or p_minutes < 1 or p_minutes > 525600 then return 'minutes must be 1 to 525600'; end if;
+  if absorb._is_banned(a) then return host(a) || ' is already banned'; end if;
+  insert into absorb.bans (ip, until, reason, source) values (a, now() + make_interval(mins => p_minutes), p_reason, p_source);
+  perform absorb.log('warn', 'ban', host(a), jsonb_build_object('minutes', p_minutes, 'reason', p_reason, 'source', p_source));
+  return 'banned ' || host(a) || ' for ' || p_minutes || ' min';
+end $$;
+
+create or replace function absorb.unban(p_ip text) returns text
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare a inet; n int;
+begin
+  begin a := host(p_ip::inet)::inet; exception when others then return 'not an internet address'; end;
+  update absorb.bans set state = case when state = 'pending' then 'done' else 'lifting' end, until = least(until, now())
+   where ip = a and state in ('pending', 'active');
+  get diagnostics n = row_count;
+  if n > 0 then perform absorb.log('info', 'unban', host(a), '{}'); end if;
+  return case when n > 0 then 'unbanned ' || host(a) else host(a) || ' was not banned' end;
+end $$;
+
+create or replace function absorb.never_ban_add(p_net text, p_note text default null) returns text
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare c cidr;
+begin
+  begin c := p_net::cidr; exception when others then return 'not an address or range: ' || coalesce(p_net, ''); end;
+  insert into absorb.never_ban values (c, p_note) on conflict (net) do update set note = excluded.note;
+  update absorb.bans set state = case when state = 'pending' then 'done' else 'lifting' end, until = least(until, now())
+   where ip <<= c and state in ('pending', 'active');
+  perform absorb.log('info', 'never_ban', null, jsonb_build_object('net', c::text, 'note', p_note));
+  return 'never banning ' || c::text;
+end $$;
+
+-- Called every minute by absorb.watch(): turns offence points into timed bans.
+create or replace function absorb._autoban()
+returns table (action text, who text, detail text)
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare r record; mins int; prev int; users int;
+  pts numeric := absorb._num('ban_points', 20); win int := absorb._num('ban_window_minutes', 15)::int;
+  base int := absorb._num('ban_minutes', 60)::int; cap int := absorb._num('ban_max_minutes', 1440)::int;
+  shared int := absorb._num('shared_ip_users', 5)::int;
+begin
+  -- bans whose time is up: the banner takes them out of the firewall
+  update absorb.bans set state = 'lifting' where state = 'active' and until <= now();
+  update absorb.bans set state = 'done' where state = 'pending' and until <= now();
+  if coalesce(absorb.setting('autoban'), 'on') <> 'on' then return; end if;
+  for r in select o.ip, sum(o.weight) p, string_agg(distinct o.kind, ', ') kinds from absorb.offences o
+            where o.at > now() - make_interval(mins => win)
+              -- only offences after this address's last ban (the old ones already cost it a ban)
+              and o.at > coalesce((select max(b.at) from absorb.bans b where b.ip = o.ip), '-infinity')
+            group by o.ip having sum(o.weight) >= pts loop
+    continue when absorb._is_banned(r.ip) or absorb._never(r.ip);
+    users := absorb._ip_users(r.ip);
+    if shared > 0 and users >= shared then
+      if not exists (select 1 from absorb.events e where e.kind = 'shared_ip' and e.who = host(r.ip) and e.at > now() - interval '1 hour') then
+        perform absorb.log('warn', 'shared_ip', host(r.ip), jsonb_build_object('points', r.p, 'kinds', r.kinds, 'accounts_here', users,
+          'note', 'not banned: many accounts use this address (a school or office?). Deal with the accounts instead.'));
+        action := 'not banned (shared)'; who := host(r.ip); detail := users || ' accounts sign in from here; ' || r.p || ' points: ' || r.kinds; return next;
+      end if;
+      continue;
+    end if;
+    select count(*) into prev from absorb.bans b where b.ip = r.ip and b.at > now() - interval '7 days';
+    mins := least(cap, base * (2 ^ least(prev, 10))::int);
+    perform absorb.ban(host(r.ip), mins, r.p || ' points in ' || win || ' min: ' || r.kinds, 'auto');
+    action := 'banned'; who := host(r.ip); detail := mins || ' min (' || r.p || ' points: ' || r.kinds || ')'; return next;
+  end loop;
+  delete from absorb.offences where at < now() - interval '7 days';
+  delete from absorb.bans where state = 'done' and until < now() - interval '30 days';
+end $$;
+
+-- For the host-side banner: what to put in / take out of the firewall, and to confirm it did.
+create or replace function absorb.banner_todo()
+returns table (id bigint, op text, ip text, seconds int)
+language sql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+  select b.id, case when b.state = 'pending' then 'add' else 'remove' end, host(b.ip),
+         greatest(1, extract(epoch from b.until - now())::int)
+    from absorb.bans b where b.state in ('pending', 'lifting') order by b.id limit 500;
+$$;
+create or replace function absorb.banner_done(p_id bigint, p_op text) returns void
+language sql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+  update absorb.bans set state = case when p_op = 'add' then 'active' else 'done' end where id = p_id;
+$$;
+create or replace function absorb.banner_skip(p_id bigint, p_why text) returns void
+language plpgsql security definer set search_path = absorb, pg_catalog, pg_temp as $$
+declare a inet;
+begin
+  update absorb.bans set state = 'done', until = least(until, now()) where id = p_id returning ip into a;
+  perform absorb.log('warn', 'ban_skipped', host(a), jsonb_build_object('why', p_why));
+end $$;
+
+-- What your server code calls. Returns true if the address is banned now.
+create or replace function public.absorb_offence(p_ip text, p_kind text, p_weight int default 1, p_who text default null)
+returns boolean language plpgsql security definer set search_path = absorb, pg_temp as $$
+declare a inet;
+begin
+  begin a := host(p_ip::inet)::inet; exception when others then return false; end;
+  if absorb._never(a) then return false; end if;
+  insert into absorb.offences (ip, kind, weight, who)
+  values (a, left(coalesce(nullif(p_kind, ''), 'offence'), 40), least(100, greatest(1, coalesce(p_weight, 1))), left(p_who, 200));
+  return absorb._is_banned(a);
+end $$;
+
+-- Rate limit that also reports the address when the limit trips (weight 2).
+create or replace function public.absorb_hit(p_key text, p_max int, p_seconds int, p_ip text)
+returns boolean language plpgsql security definer set search_path = absorb, pg_temp as $$
+declare ok boolean;
+begin
+  ok := public.absorb_hit(p_key, p_max, p_seconds);
+  if not ok then perform public.absorb_offence(p_ip, 'rate_limit:' || split_part(p_key, ':', 1), 2); end if;
+  return ok;
+end $$;
+
+create or replace function public.absorb_banned(p_ip text) returns boolean
+language plpgsql stable security definer set search_path = absorb, pg_temp as $$
+begin return absorb._is_banned(host(p_ip::inet)::inet); exception when others then return false; end $$;
+
+do $$ begin
+  revoke all on function public.absorb_offence(text, text, int, text), public.absorb_hit(text, int, int, text), public.absorb_banned(text) from public;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke all on function public.absorb_offence(text,text,int,text), public.absorb_hit(text,int,int,text), public.absorb_banned(text) from anon, authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public.absorb_offence(text,text,int,text), public.absorb_hit(text,int,int,text), public.absorb_banned(text) to service_role';
+  end if;
 end $$;
 
 -- Only the database owner / service role uses these.

@@ -16,7 +16,7 @@ fi
 
 # 1. Install / update
 $PSQL < "$HERE/absorb.sql"
-echo "absorb: installed (v0.2)"
+echo "absorb: installed (v0.3)"
 
 # 2. Admins = the HWL Admin list (one email per line). Admins pass every guard (still recorded).
 if [ -f /etc/hwl-admin/admins ]; then
@@ -28,7 +28,7 @@ if [ -f /etc/hwl-admin/admins ]; then
 fi
 
 # 2b. The Launchpad's own settings (gift guards, school sign-ins)
-$PSQL < "$HERE/heh.sql" >/dev/null && echo "absorb: Launchpad gift guards on, school admin sign-ins end after 8 hours"
+$PSQL < "$HERE/heh.sql" >/dev/null && echo "absorb: Launchpad gift guards on, school admin sign-ins end after 8 hours, wrong passwords count towards auto-ban"
 
 # 3. Helper commands
 install -m 755 "$HERE/absorb-cli-generic" /usr/local/lib/absorb-cli
@@ -58,6 +58,35 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now hwl-absorb-watch.timer >/dev/null 2>&1
 echo "absorb: watcher $(systemctl is-active hwl-absorb-watch.timer)"
+
+# 4b. Auto-ban: the banner puts bans into the firewall every 15 s (runtime firewalld rules with timeouts:
+#     never a full reload) and into Docker's DOCKER-USER chain (mail ports). Never bans SSH users or this server.
+install -m 755 "$HERE/absorb-banner" /usr/local/lib/absorb-banner
+printf '#!/bin/sh\nABSORB_PSQL="docker exec -i supabase-db psql -U supabase_admin -d postgres" exec /usr/local/lib/absorb-banner "$@"\n' > /usr/local/bin/absorb-banner
+chmod 755 /usr/local/bin/absorb-banner
+cat > /etc/systemd/system/hwl-absorb-banner.service <<'UNIT'
+[Unit]
+Description=HWL Absorb banner (puts bans into the firewall)
+After=docker.service firewalld.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/absorb-banner
+UNIT
+cat > /etc/systemd/system/hwl-absorb-banner.timer <<'UNIT'
+[Unit]
+Description=HWL Absorb banner, every 15 seconds
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=15s
+AccuracySec=2s
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now hwl-absorb-banner.timer >/dev/null 2>&1
+echo "absorb: banner $(systemctl is-active hwl-absorb-banner.timer) (firewall: $(firewall-cmd --state 2>/dev/null))"
+echo "absorb: shared networks (never banned) right now:"
+$PSQL -At -c "select '  ' || ip_address || ' - ' || count(distinct payload->>'actor_id') || ' accounts' from auth.audit_log_entries where created_at > now() - interval '30 days' and ip_address <> '' group by ip_address having count(distinct payload->>'actor_id') >= 5 order by 1" 2>/dev/null || true
 
 # 5. Report
 echo; echo "===== DOCTOR REPORT (worst first) ====="

@@ -50,5 +50,32 @@ else
   echo "absorb: no watcher yet - run 'select absorb.watch()' every minute (cron, pg_cron, or a scheduled job)"
 fi
 
+# Auto-ban (0.3): the banner puts bans into the firewall every 15 s (root + systemd only)
+if [ "$(id -u)" = 0 ] && command -v systemctl >/dev/null; then
+  install -m 755 "$ROOT/cli/absorb-banner" /usr/local/lib/absorb-banner
+  printf '#!/bin/sh\nABSORB_PSQL=%q exec /usr/local/lib/absorb-banner "$@"\n' "$P" > /usr/local/bin/absorb-banner; chmod 755 /usr/local/bin/absorb-banner
+  cat > /etc/systemd/system/hwl-absorb-banner.service <<U
+[Unit]
+Description=HWL Absorb banner (puts bans into the firewall)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/absorb-banner
+U
+  cat > /etc/systemd/system/hwl-absorb-banner.timer <<'U'
+[Unit]
+Description=HWL Absorb banner, every 15 seconds
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=15s
+AccuracySec=2s
+[Install]
+WantedBy=timers.target
+U
+  systemctl daemon-reload; systemctl enable --now hwl-absorb-banner.timer >/dev/null 2>&1
+  echo "absorb: banner $(systemctl is-active hwl-absorb-banner.timer) (firewall: $(firewall-cmd --state 2>/dev/null | grep -q running && echo firewalld || (command -v nft >/dev/null && echo nftables || echo none)))"
+else
+  echo "absorb: auto-ban records bans; to block them in a firewall, run cli/absorb-banner as root every 15 s"
+fi
+
 echo; echo "== doctor (worst first)"
 q -P pager=off -c "select level, problem, thing from absorb.doctor() order by 1, 3"

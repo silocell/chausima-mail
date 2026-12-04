@@ -10,6 +10,7 @@ create table if not exists auth.users (id uuid primary key, email text);
 create table if not exists auth.sessions (
   id uuid primary key, user_id uuid references auth.users(id), created_at timestamptz default now(),
   updated_at timestamptz default now(), refreshed_at timestamp, user_agent text, ip inet);
+create table if not exists auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, created_at timestamptz default now(), ip_address varchar(64) default '');
 create table if not exists auth.refresh_tokens (id bigserial primary key, session_id uuid, token text);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid

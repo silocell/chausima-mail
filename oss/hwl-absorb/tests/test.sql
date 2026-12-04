@@ -217,6 +217,81 @@ select count(*) filter (where ok) as allowed from (select public.absorb_hit('log
 reset role;
 select t('rate limit lets 3 of 5 through', :allowed = 3, :'allowed');
 
+-- ===== 17. Auto-ban (0.3)
+select absorb.set('ban_points', '20');
+-- a few wrong passwords: no ban
+select public.absorb_offence('198.51.100.7', 'login_fail', 3) from generate_series(1, 5);
+select count(*) as n from absorb.watch() where action = 'banned' \gset
+select t('15 points: not banned yet', :n = 0 and not public.absorb_banned('198.51.100.7'), :'n');
+-- more: banned, and the banner is asked to add it
+select public.absorb_offence('198.51.100.7', 'login_fail', 3) from generate_series(1, 2);
+select count(*) as n from absorb.watch() where action = 'banned' and who = '198.51.100.7' \gset
+select t('21 points: banned', :n = 1 and public.absorb_banned('198.51.100.7'), :'n');
+select t('ban lasts 60 min the first time', (select until - at from absorb.bans where ip = '198.51.100.7') between interval '59 min' and interval '61 min');
+select t('banner told to add it', exists (select 1 from absorb.banner_todo() where op = 'add' and ip = '198.51.100.7' and seconds between 3500 and 3600));
+select absorb.banner_done(id, 'add') from absorb.bans where ip = '198.51.100.7';
+select t('after the banner: active, nothing left to do', (select state from absorb.bans where ip = '198.51.100.7') = 'active' and not exists (select 1 from absorb.banner_todo()));
+select t('offence from a banned address says banned', public.absorb_offence('198.51.100.7', 'login_fail', 1));
+-- time's up: lifted
+update absorb.bans set until = now() - interval '1 second' where ip = '198.51.100.7';
+select * from absorb.watch();
+select t('expired ban is lifted', exists (select 1 from absorb.banner_todo() where op = 'remove' and ip = '198.51.100.7') and not public.absorb_banned('198.51.100.7'));
+select absorb.banner_done(id, 'remove') from absorb.bans where ip = '198.51.100.7' and state = 'lifting';
+-- comes back: twice as long
+select public.absorb_offence('198.51.100.7', 'login_fail', 10) from generate_series(1, 2);
+select * from absorb.watch();
+select t('repeat offender: 120 min', (select max(until - at) from absorb.bans where ip = '198.51.100.7' and state = 'pending') between interval '119 min' and interval '121 min');
+-- unban by hand
+select absorb.unban('198.51.100.7');
+select t('unban by hand', not public.absorb_banned('198.51.100.7'));
+
+-- shared network (a school): many accounts sign in from it -> never banned, logged instead
+insert into auth.users select gen_random_uuid(), 'kid' || g || '@school.test' from generate_series(1, 6) g;
+insert into auth.sessions (id, user_id, ip) select gen_random_uuid(), id, '203.0.113.50' from auth.users where email like 'kid%@school.test';
+select public.absorb_offence('203.0.113.50', 'login_fail', 10) from generate_series(1, 5);
+select count(*) as n from absorb.watch() where action = 'not banned (shared)' \gset
+select t('school address with 6 accounts: NOT banned', :n = 1 and not public.absorb_banned('203.0.113.50'), :'n');
+select t('...but logged as shared_ip', exists (select 1 from absorb.events where kind = 'shared_ip' and who = '203.0.113.50'));
+select count(*) as n from absorb.watch() where who = '203.0.113.50' \gset
+select t('...and only logged once an hour', :n = 0, :'n');
+
+
+-- shared network seen only in the sign-in audit log (sessions behind a proxy)
+insert into auth.audit_log_entries (payload, ip_address)
+  select json_build_object('action', 'login', 'actor_id', gen_random_uuid()), '203.0.113.77' from generate_series(1, 7);
+select public.absorb_offence('203.0.113.77', 'login_fail', 25);
+select * from absorb.watch();
+select t('shared network from the audit log: NOT banned', not public.absorb_banned('203.0.113.77'));
+
+-- never-ban list
+select t('private address never counted', not public.absorb_offence('10.1.2.3', 'x', 100) and not exists (select 1 from absorb.offences where ip = '10.1.2.3'));
+select t('manual ban of a private address refused', absorb.ban('192.168.1.9', 60) like 'not banned%');
+select t('bad input refused', absorb.ban('not-an-ip', 60) like 'not an internet address%');
+select absorb.ban('198.51.100.99', 30);
+select absorb.never_ban_add('198.51.100.0/24', 'the school');
+select t('adding a never-ban range lifts bans inside it', not public.absorb_banned('198.51.100.99'));
+select public.absorb_offence('198.51.100.20', 'login_fail', 50);
+select * from absorb.watch();
+select t('never-ban range: no new bans', not public.absorb_banned('198.51.100.20'));
+
+-- rate limit trips report the address
+set role service_role;
+select count(*) filter (where ok) as allowed from (select public.absorb_hit('signup:192.0.2.44', 2, 60, '192.0.2.44') ok from generate_series(1, 4)) x \gset
+reset role;
+select t('rate limit with address: 2 of 4 allowed', :allowed = 2, :'allowed');
+select t('...and the 2 refused count as offences', (select sum(weight) from absorb.offences where ip = '192.0.2.44') = 4);
+
+-- the website can't use any of it
+set role authenticated;
+select count(*) as n from pg_proc where proname = 'absorb_offence' and has_function_privilege(oid, 'execute') \gset
+reset role;
+select t('browser cannot report offences', :n = 0, :'n');
+select absorb.set('autoban', 'off');
+select public.absorb_offence('192.0.2.200', 'x', 100);
+select * from absorb.watch();
+select t('autoban off: nothing banned', not public.absorb_banned('192.0.2.200'));
+select absorb.set('autoban', 'on');
+
 \set QUIET 0
 \o
 \pset format unaligned

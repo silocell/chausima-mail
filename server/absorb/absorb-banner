@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# absorb-banner: puts HWL Absorb's bans into the firewall and takes them out again.
+# Run it every ~15 seconds as root (the installer sets up a systemd timer).
+#
+#   Firewall: firewalld if it's running (runtime rich rules with --timeout: they expire by themselves,
+#             and nothing ever does a full "firewall-cmd --reload"), otherwise nftables (a set with timeouts).
+#             If Docker's DOCKER-USER chain exists, the address is blocked there too, so ports published
+#             by containers (e.g. mail) are covered.
+#   Never bans: the address of anyone signed in over SSH right now, or this machine's own addresses.
+#   Where:      ABSORB_PSQL="psql postgres://..." (default: psql "$DATABASE_URL")
+#               ABSORB_FIREWALL=auto|firewalld|nftables|none   ABSORB_DOCKER=auto|off
+set -uo pipefail
+P=${ABSORB_PSQL:-psql "${DATABASE_URL:-}"}
+q() { $P -X -At -q -v ON_ERROR_STOP=1 "$@"; }
+log() { echo "absorb-banner: $*"; }
+FW=${ABSORB_FIREWALL:-auto}; DK=${ABSORB_DOCKER:-auto}
+
+if [ "$FW" = auto ]; then
+  if command -v firewall-cmd >/dev/null 2>&1 && [ "$(firewall-cmd --state 2>/dev/null)" = running ]; then FW=firewalld
+  elif command -v nft >/dev/null 2>&1; then FW=nftables
+  else FW=none; fi
+fi
+DOCKER=0
+if [ "$DK" = auto ] && command -v iptables >/dev/null 2>&1 && iptables -n -L DOCKER-USER >/dev/null 2>&1; then DOCKER=1; fi
+
+valid_ip() { [[ "$1" =~ ^[0-9A-Fa-f:.]{2,45}$ ]] && [[ "$1" == *[.:]* ]]; }
+fam() { [[ "$1" == *:* ]] && echo ipv6 || echo ipv4; }
+
+# Addresses we must never cut off: people on SSH now, and this machine.
+PROTECT=" $(ss -Htn state established '( sport = :22 )' 2>/dev/null | awk '{print $NF}' | sed -E 's/^\[?([^]]*)\]?:[0-9]+$/\1/; s/^::ffff://' | tr '\n' ' ') $(hostname -I 2>/dev/null) "
+
+nft_ready() {
+  nft list table inet absorb >/dev/null 2>&1 && return 0
+  nft -f - <<'NFT'
+table inet absorb {
+  set ban4 { type ipv4_addr; flags timeout; }
+  set ban6 { type ipv6_addr; flags timeout; }
+  chain input { type filter hook input priority -5; policy accept; ip saddr @ban4 drop; ip6 saddr @ban6 drop; }
+  chain forward { type filter hook forward priority -5; policy accept; ip saddr @ban4 drop; ip6 saddr @ban6 drop; }
+}
+NFT
+}
+
+ipt() { if [[ "$2" == *:* ]]; then ip6tables "${@:3}"; else iptables "${@:3}"; fi; }   # ipt <op-unused> <ip> args...
+
+add() {   # ip seconds
+  local ip=$1 s=$2 f; f=$(fam "$ip")
+  case "$FW" in
+    firewalld)
+      out=$(firewall-cmd --add-rich-rule="rule family=\"$f\" source address=\"$ip\" drop" --timeout="${s}s" 2>&1) ||
+        [[ "$out" == *ALREADY_ENABLED* ]] || { log "firewalld refused $ip: $out"; return 1; } ;;
+    nftables)
+      nft_ready || return 1
+      nft add element inet absorb "$([ "$f" = ipv6 ] && echo ban6 || echo ban4)" "{ $ip timeout ${s}s }" 2>/dev/null ||
+        { log "nft refused $ip"; return 1; } ;;
+    none) log "no firewall found - $ip recorded as banned but not blocked" ;;
+  esac
+  if [ $DOCKER = 1 ]; then
+    ipt x "$ip" -C DOCKER-USER -s "$ip" -m comment --comment absorb-ban -j DROP 2>/dev/null ||
+      ipt x "$ip" -I DOCKER-USER -s "$ip" -m comment --comment absorb-ban -j DROP 2>/dev/null || log "DOCKER-USER: couldn't add $ip"
+  fi
+  return 0
+}
+
+remove() {   # ip
+  local ip=$1 f; f=$(fam "$ip")
+  case "$FW" in
+    firewalld) firewall-cmd --remove-rich-rule="rule family=\"$f\" source address=\"$ip\" drop" >/dev/null 2>&1 || true ;;
+    nftables)  nft delete element inet absorb "$([ "$f" = ipv6 ] && echo ban6 || echo ban4)" "{ $ip }" >/dev/null 2>&1 || true ;;
+  esac
+  if [ $DOCKER = 1 ]; then
+    local n=0
+    while ipt x "$ip" -C DOCKER-USER -s "$ip" -m comment --comment absorb-ban -j DROP 2>/dev/null && [ $n -lt 20 ]; do
+      ipt x "$ip" -D DOCKER-USER -s "$ip" -m comment --comment absorb-ban -j DROP 2>/dev/null; n=$((n+1)); done
+  fi
+}
+
+todo=$(q -F '|' -c "select id, op, ip, seconds from absorb.banner_todo()") || { log "can't reach the database"; exit 1; }
+added=0 removed=0 skipped=0
+while IFS='|' read -r id op ip secs; do
+  [ -n "${id:-}" ] || continue
+  [[ "$id" =~ ^[0-9]+$ && "$secs" =~ ^[0-9]+$ ]] || continue
+  if ! valid_ip "$ip"; then echo "select absorb.banner_skip(:'i'::bigint, 'not a valid address');" | q -v i="$id" >/dev/null; continue; fi
+  if [ "$op" = add ]; then
+    if [[ "$PROTECT" == *" $ip "* ]]; then
+      echo "select absorb.banner_skip(:'i'::bigint, 'signed in over SSH or this machine - never banned');" | q -v i="$id" >/dev/null
+      log "skipped $ip (SSH session or this machine)"; skipped=$((skipped+1)); continue
+    fi
+    if add "$ip" "$secs"; then
+      echo "select absorb.banner_done(:'i'::bigint, 'add');" | q -v i="$id" >/dev/null; log "banned $ip for ${secs}s ($FW)"; added=$((added+1))
+    fi
+  else
+    remove "$ip"; echo "select absorb.banner_done(:'i'::bigint, 'remove');" | q -v i="$id" >/dev/null
+    log "lifted $ip"; removed=$((removed+1))
+  fi
+done <<< "$todo"
+
+# DOCKER-USER rules don't expire by themselves: drop any that no active ban covers any more.
+if [ $DOCKER = 1 ]; then
+  active=" $(q -c "select host(ip) from absorb.bans where state = 'active'" | tr '\n' ' ') "
+  for t in iptables ip6tables; do
+    command -v $t >/dev/null || continue
+    $t -S DOCKER-USER 2>/dev/null | grep -- '--comment absorb-ban' | sed -E 's/.* -s ([^ /]+)(\/[0-9]+)? .*/\1/' | while read -r ip; do
+      valid_ip "$ip" || continue
+      [[ "$active" == *" $ip "* ]] || { $t -D DOCKER-USER -s "$ip" -m comment --comment absorb-ban -j DROP 2>/dev/null && log "cleaned old DOCKER-USER rule for $ip"; }
+    done
+  done
+fi
+[ $((added + removed + skipped)) -gt 0 ] && log "done: $added banned, $removed lifted, $skipped skipped"
+exit 0

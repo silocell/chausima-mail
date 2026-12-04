@@ -16,6 +16,7 @@ and an admin account left signed in on a school computer that was used to hand o
 | `absorb.allow(...)` | Your server code double-checked something big (asked for a password, a second admin)? Pre-approve it once. Everything else above the limits is still absorbed |
 | `absorb.watch()` | Every minute: freezes accounts that keep hitting the guard, sounds a **mint alarm** when far more is created in an hour than normal, ends **admin sign-ins** older than N hours (Supabase) |
 | `absorb_hit(...)` | A rate limit for your edge functions |
+| `absorb_offence(ip, kind)` + `absorb-banner` | **Auto-ban (0.3)**: report bad attempts; addresses that pass `ban_points` get timed firewall bans that lift by themselves. A school or office network (many accounts behind one address) is never banned |
 | `absorb` | A command line for all of the above |
 
 ## Quick start
@@ -29,6 +30,7 @@ absorb guard public.profiles coins --step 500 --hour 5000 --max 1000000
 absorb guard public.ledger amount --owner user_id --ledger --step 1000000 --only-if "key like 'gift:%'"
 absorb set admin_session_hours 8      # Supabase: admin sign-ins end after 8 hours
 absorb log
+absorb bans                           # auto-ban: who's blocked now (absorb ban / unban / never-ban)
 ```
 
 On hosted Supabase (no server of your own) run `select absorb.watch()` every minute with pg_cron;

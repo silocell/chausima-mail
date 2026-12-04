@@ -23,6 +23,14 @@ absorb sessions [EMAIL|admins]        where people are signed in (Supabase)
 absorb signout EMAIL                  sign someone out everywhere (Supabase)
 absorb set KEY VALUE                  admin_session_hours N | admin_session_match '%@school.org' | alarm_freezes on|off
 absorb admins | admin-add EMAIL | admin-remove EMAIL
+absorb bans                           who's banned now (auto-ban)
+absorb ban ADDRESS [MINUTES] [REASON] ban by hand (default 60 min)
+absorb unban ADDRESS
+absorb offences [N]                   the last N reported bad attempts
+absorb never-ban RANGE [NOTE]         never ban this address/range (e.g. your school or office)
+absorb never-bans                     the never-ban list
+    settings: absorb set autoban on|off | ban_points 20 | ban_window_minutes 15 | ban_minutes 60
+              ban_max_minutes 1440 | shared_ip_users 5
 U
 }
 cmd=${1:-}; shift || true
@@ -52,6 +60,14 @@ case "$cmd" in
     echo "select absorb.guard(:'t', :'c', owner_col => :'o', max_value => nullif(:'mx','')::numeric, max_step => nullif(:'st','')::numeric,
             max_per_hour => nullif(:'hr','')::numeric, mode => :'md', only_if => nullif(:'oi',''), alarm_per_hour => nullif(:'al','')::numeric);" |
       run -v t="$t" -v c="$c" -v o="$owner" -v mx="$max" -v st="$step" -v hr="$hour" -v md="$mode" -v oi="$only" -v al="$alarm" ;;
+  bans)     run -c "select host(ip) address, state, at, until, round(extract(epoch from until - now()) / 60) mins_left, source, reason from absorb.bans where state <> 'done' order by at desc" ;;
+  ban)      [ $# -ge 1 ] || { use; exit 1; }; m=${2:-60}; [[ "$m" =~ ^[0-9]{1,6}$ ]] || { echo "minutes: a whole number"; exit 1; }
+            echo "select absorb.ban(:'a', :'m'::int, nullif(:'r', ''));" | run -v a="$1" -v m="$m" -v r="${3:-}" ;;
+  unban)    [ $# -eq 1 ] || { use; exit 1; }; echo "select absorb.unban(:'a');" | run -v a="$1" ;;
+  offences) n=${1:-30}; [[ "$n" =~ ^[0-9]{1,5}$ ]] || n=30
+            run -c "select at, host(ip) address, kind, weight, who from absorb.offences order by id desc limit $n" ;;
+  never-ban) [ $# -ge 1 ] || { use; exit 1; }; echo "select absorb.never_ban_add(:'n', nullif(:'t', ''));" | run -v n="$1" -v t="${2:-}" ;;
+  never-bans) run -c "select net, note from absorb.never_ban order by net" ;;
   ""|-h|--help|help) use ;;
   *) echo "unknown command: $cmd"; use; exit 1 ;;
 esac
