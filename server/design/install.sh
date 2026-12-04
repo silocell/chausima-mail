@@ -76,12 +76,22 @@ design.chausima.com {
 }
 C
 fi
+# the Launchpad's address for it just sends people to the Chausima one (keep its DNS record pointing here)
+if ! grep -q '^design.civilinitiatives.org' $CF; then
+  cat >> $CF <<'C'
+
+design.civilinitiatives.org {
+	redir https://design.chausima.com{uri} permanent
+}
+C
+fi
 if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
 else cp $CF.before-design $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
 
 say "check"
 sleep 6
 echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://design.chausima.com/ || echo 'not yet (DNS or certificate still coming)')"
+echo "design.civilinitiatives.org -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://design.civilinitiatives.org/ || echo 'not yet')"
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
