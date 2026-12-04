@@ -309,7 +309,7 @@ def write_json(path, obj):
     os.replace(path + ".tmp", path)
 
 
-# ---------- Public health for the status page (lab.civilinitiatives.org) ----------
+# ---------- Public health for the status page (status.civilinitiatives.org) ----------
 # Only whether each part is up / asleep / down - no container names, versions, addresses or users.
 HEALTH_GROUPS = [
     ("launchpad", "Launchpad sign-in & database", ["supabase-db", "supabase-auth", "supabase-envoy", "supabase-rest"]),
