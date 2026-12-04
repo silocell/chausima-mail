@@ -53,49 +53,59 @@ systemctl enable --now chausima-design-update.timer >/dev/null
 echo "timer on"
 
 say "Caddy"
+# Which address serves it: DESIGN_HOST=design.civilinitiatives.org (for now) or design.chausima.com (default).
+# With design.chausima.com, design.civilinitiatives.org becomes a redirect to it. Our blocks sit between
+# "# chausima-design begin/end" markers and are rewritten on every run, so switching is just a re-run.
+HOST=${DESIGN_HOST:-design.chausima.com}
+case "$HOST" in design.chausima.com|design.civilinitiatives.org) ;; *) echo "DESIGN_HOST must be design.chausima.com or design.civilinitiatives.org"; exit 1;; esac
 cp $CF $CF.before-design
-if ! grep -q '^design.chausima.com' $CF; then
-  cat >> $CF <<'C'
-
-design.chausima.com {
-	root * /srv/chausima-design
-	header {
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-	}
-	@fixed path_regexp ^/(index\.html|apps\.json|apps/[a-z]+/(index\.html|app/parts\.txt|app/[a-z]+-web\.js)?)?$
-	header @fixed Cache-Control no-cache
-	@parts path_regexp ^/apps/[a-z]+/app/[^/]+\.part-[a-z]+$
-	header @parts {
-		Content-Type application/octet-stream
-		Cache-Control "public, max-age=31536000, immutable"
-	}
-	@wasm path *.wasm
-	header @wasm Content-Type application/wasm
-	encode zstd gzip
-	file_server
+python3 - "$CF" "$HOST" <<'P'
+import re, sys
+cf, host = sys.argv[1], sys.argv[2]
+s = open(cf).read()
+s = re.sub(r"\n?# chausima-design begin.*?# chausima-design end\n?", "\n", s, flags=re.S)
+# an older install's unmarked block for either address
+for h in ("design.chausima.com", "design.civilinitiatives.org"):
+    s = re.sub(r"\n?" + re.escape(h) + r" \{\n(?:\t.*\n|\n)*?\}\n?", "\n", s)
+site = """%s {
+\troot * /srv/chausima-design
+\theader {
+\t\tX-Content-Type-Options nosniff
+\t\tReferrer-Policy strict-origin-when-cross-origin
+\t}
+\t@fixed path_regexp ^/(index\\.html|apps\\.json|apps/[a-z]+/(index\\.html|app/parts\\.txt|app/[a-z]+-web\\.js)?)?$
+\theader @fixed Cache-Control no-cache
+\t@parts path_regexp ^/apps/[a-z]+/app/[^/]+\\.part-[a-z]+$
+\theader @parts {
+\t\tContent-Type application/octet-stream
+\t\tCache-Control "public, max-age=31536000, immutable"
+\t}
+\t@wasm path *.wasm
+\theader @wasm Content-Type application/wasm
+\tencode zstd gzip
+\tfile_server
 }
-C
-fi
-# the Launchpad's address for it just sends people to the Chausima one (keep its DNS record pointing here)
-if ! grep -q '^design.civilinitiatives.org' $CF; then
-  cat >> $CF <<'C'
-
+""" % host
+if host == "design.chausima.com":
+    site += """
 design.civilinitiatives.org {
-	redir https://design.chausima.com{uri} permanent
+\tredir https://design.chausima.com{uri} permanent
 }
-C
-fi
+"""
+s = s.rstrip("\n") + "\n\n# chausima-design begin\n" + site + "# chausima-design end\n"
+open(cf, "w").write(s)
+print("Caddy: Chausima Design on " + host + (" (design.civilinitiatives.org redirects to it)" if host == "design.chausima.com" else ""))
+P
 if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
 else cp $CF.before-design $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
 
 say "check"
 sleep 6
-echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://design.chausima.com/ || echo 'not yet (DNS or certificate still coming)')"
-echo "design.civilinitiatives.org -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://design.civilinitiatives.org/ || echo 'not yet')"
+echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://$HOST/ || echo 'not yet (DNS or certificate still coming)')"
+[ "$HOST" = design.chausima.com ] && echo "design.civilinitiatives.org -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://design.civilinitiatives.org/ || echo 'not yet')"
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
     print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   as released, own icon: {'yes' if a.get('as_released') and not a.get('rebranded') else 'NO'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
-echo "Done. Open https://design.chausima.com"
+echo "Done. Open https://$HOST"
