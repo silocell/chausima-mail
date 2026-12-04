@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sleep mode for HEH-Live (UK time). Installs /usr/local/bin/hwl-sleep, the school holidays list and systemd timers.
+# Sleep mode for HEH-Live (UTC). Installs /usr/local/bin/hwl-sleep, the school holidays list and systemd timers.
 # Safe to re-run.
 #
 # School nights (Mon-Thu, not before a holiday):          Late nights (Fri, Sat, Sun, holidays and the night before one):
@@ -32,7 +32,7 @@ sudo tee /etc/hwl-holidays >/dev/null <<'H'
 H
 sudo tee /usr/local/bin/hwl-sleep >/dev/null <<'S'
 #!/usr/bin/env bash
-export TZ=Europe/London
+export TZ=UTC   # timetable runs on UTC (same as UK time in winter; UK clocks are 1 h ahead in summer)
 LOG=/var/log/hwl-sleep.log; KEEP=/var/lib/hwl-sleep/stopped; STATE=/var/lib/hwl-sleep/phase
 mkdir -p /var/lib/hwl-sleep
 say() { echo "$(date '+%F %H:%M:%S') $*" | tee -a $LOG; }
@@ -134,12 +134,12 @@ sudo tee /etc/systemd/system/hwl-sleep.timer >/dev/null <<'U'
 [Unit]
 Description=HEH-Live sleep mode change-over times (UK)
 [Timer]
-OnCalendar=*-*-* 20:00:00 Europe/London
-OnCalendar=*-*-* 23:00:00 Europe/London
-OnCalendar=*-*-* 00:00:00 Europe/London
-OnCalendar=*-*-* 01:00:00 Europe/London
-OnCalendar=*-*-* 03:00:00 Europe/London
-OnCalendar=*-*-* 05:40:00 Europe/London
+OnCalendar=*-*-* 20:00:00 UTC
+OnCalendar=*-*-* 23:00:00 UTC
+OnCalendar=*-*-* 00:00:00 UTC
+OnCalendar=*-*-* 01:00:00 UTC
+OnCalendar=*-*-* 03:00:00 UTC
+OnCalendar=*-*-* 05:40:00 UTC
 [Install]
 WantedBy=timers.target
 U

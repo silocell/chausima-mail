@@ -28,12 +28,12 @@ begin
     i := least(100, floor((case when k = 1 then s.low else s.bal end) * 0.01));
     if i > 0 then
       s.bal := s.bal + i;
-      insert into savings_log (user_id, kind, amount, at) values (u, 'interest', i, (s.wk + 7 * k)::timestamp at time zone 'Europe/London');
+      insert into savings_log (user_id, kind, amount, at) values (u, 'interest', i, (s.wk + 7 * k)::timestamp at time zone 'UTC');
     end if;
     ip := least(3, floor((case when k = 1 then s.low_pounds else s.bal_pounds end) * 0.01));
     if ip > 0 then
       s.bal_pounds := s.bal_pounds + ip;
-      insert into savings_log (user_id, kind, amount, at) values (u, 'interest£', ip, (s.wk + 7 * k)::timestamp at time zone 'Europe/London');
+      insert into savings_log (user_id, kind, amount, at) values (u, 'interest£', ip, (s.wk + 7 * k)::timestamp at time zone 'UTC');
     end if;
   end loop;
   update savings set bal = s.bal, low = s.bal, bal_pounds = s.bal_pounds, low_pounds = s.bal_pounds, wk = cur where user_id = u;
@@ -152,13 +152,13 @@ begin
   perform pg_advisory_xact_lock(hashtext('pounds:' || u::text));
   insert into bank (user_id) values (u) on conflict do nothing;
   select * into b from bank where user_id = u for update;
-  wk_start := wk::timestamp at time zone 'Europe/London';
+  wk_start := wk::timestamp at time zone 'UTC';
   -- Monday: bill everything spent on the card before this week
   if b.last_bill_wk is null or b.last_bill_wk < wk then
     select coalesce(sum(amount), 0) into tot from bank_charges where user_id = u and bill_id is null and at < wk_start;
     if tot > 0 then
       insert into bank_bills (user_id, kind, amount, principal, due_at, note)
-      values (u, 'card', tot, tot, (wk + 7)::timestamp at time zone 'Europe/London', 'Card spending up to ' || to_char(wk - 1, 'DD Mon'))
+      values (u, 'card', tot, tot, (wk + 7)::timestamp at time zone 'UTC', 'Card spending up to ' || to_char(wk - 1, 'DD Mon'))
       returning id into bid;
       update bank_charges set bill_id = bid where user_id = u and bill_id is null and at < wk_start;
       insert into bank_log (user_id, kind, amount, note) values (u, 'bill', tot, 'Card bill');
@@ -214,7 +214,7 @@ begin
   insert into bank (user_id) values (u) on conflict do nothing;
   select * into b from bank where user_id = u;
   if bank_locked(u) then return json_build_object('error', 'Pay your overdue bank bill first.'); end if;
-  if b.no_credit_until > now() then return json_build_object('error', 'Your card is stopped until ' || to_char(b.no_credit_until at time zone 'Europe/London', 'DD Mon') || '.'); end if;
+  if b.no_credit_until > now() then return json_build_object('error', 'Your card is stopped until ' || to_char(b.no_credit_until at time zone 'UTC', 'DD Mon') || '.'); end if;
   select coalesce((select sum(amount) from bank_charges where user_id = u and bill_id is null), 0)
        + coalesce((select sum(amount) from bank_bills where user_id = u and kind = 'card' and status in ('open', 'grace')), 0) into used;
   if used + pence > bank_card_limit(b.score) then
@@ -251,7 +251,7 @@ begin
   insert into bank (user_id) values (u) on conflict do nothing;
   select * into b from bank where user_id = u;
   if bank_locked(u) then return json_build_object('error', 'Pay your overdue bank bill first.'); end if;
-  if b.no_credit_until > now() then return json_build_object('error', 'No loans until ' || to_char(b.no_credit_until at time zone 'Europe/London', 'DD Mon') || '.'); end if;
+  if b.no_credit_until > now() then return json_build_object('error', 'No loans until ' || to_char(b.no_credit_until at time zone 'UTC', 'DD Mon') || '.'); end if;
   if exists (select 1 from bank_bills where user_id = u and kind = 'loan' and status in ('open', 'grace')) then
     return json_build_object('error', 'Pay back your loan before taking another.');
   end if;

@@ -100,7 +100,7 @@ function londonMidnight(day: string) {
   for (const iso of [day + "T00:00:00Z", prev + "T23:00:00Z"]) { const t = new Date(iso); if (londonDay(t) === day && londonDay(new Date(t.getTime() - 1)) !== day) return t.toISOString(); }
   return new Date(day + "T00:00:00Z").toISOString();
 }
-const londonDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+const londonDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "UTC" }).format(d);
 // The Monday that starts this London week, as YYYY-MM-DD.
 function weekOf(d = new Date()) {
   const day = londonDay(d), t = Date.parse(day + "T12:00:00Z");

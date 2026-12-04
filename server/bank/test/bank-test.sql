@@ -31,9 +31,9 @@ select t('card over the limit refused', bank_card_buy(:'U', 'other', 2000, 0, nu
 update bank_charges set at = now() - interval '8 days';
 update bank set last_bill_wk = london_week() - 7;
 select bank_tick(:'U');
-select t('Monday bill made', exists (select 1 from bank_bills where kind = 'card' and amount = 5000 and due_at = (london_week() + 7)::timestamp at time zone 'Europe/London'));
+select t('Monday bill made', exists (select 1 from bank_bills where kind = 'card' and amount = 5000 and due_at = (london_week() + 7)::timestamp at time zone 'UTC'));
 select t('reminder shows within 5 days of due',
-  json_array_length(bank_status(:'U')->'reminders') = case when (london_week() + 7)::timestamp at time zone 'Europe/London' <= now() + interval '5 days' then 1 else 0 end);
+  json_array_length(bank_status(:'U')->'reminders') = case when (london_week() + 7)::timestamp at time zone 'UTC' <= now() + interval '5 days' then 1 else 0 end);
 -- it goes late
 update bank_bills set due_at = now() - interval '1 hour';
 select bank_tick(:'U');

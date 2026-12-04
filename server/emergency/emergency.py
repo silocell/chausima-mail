@@ -15,7 +15,7 @@ import base64, hashlib, hmac, json, os, subprocess, threading, time, urllib.requ
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-os.environ.setdefault("TZ", "Europe/London"); time.tzset()
+os.environ.setdefault("TZ", "UTC"); time.tzset()
 PORT = int(os.environ.get("HWL_EMERGENCY_PORT", "8712"))
 PATH_FILE = os.environ.get("HWL_RUNNER_PATH", "/etc/hwl-admin/runner-path")
 PIN_FILE = os.environ.get("HWL_PIN_FILE", "/etc/hwl-admin/pin")
@@ -123,7 +123,7 @@ def run_cmd(cmd, ip):
     log(ip, "emergency_run", cmd)
     try:
         p = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=60,
-                           env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "TZ": "Europe/London", "LANG": "C.UTF-8"})
+                           env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "TZ": "UTC", "LANG": "C.UTF-8"})
         out, rc = (p.stdout or "") + (p.stderr or ""), p.returncode
     except subprocess.TimeoutExpired as e:
         out, rc = ((e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + "\n(stopped after 60 seconds)", 124

@@ -12,7 +12,7 @@ import base64, hashlib, hmac, json, os, re, subprocess, threading, time, urllib.
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-os.environ["TZ"] = "Europe/London"
+os.environ["TZ"] = "UTC"
 time.tzset()
 ADMINS_FILE = os.environ.get("HWL_ADMINS_FILE", "/etc/hwl-admin/admins")   # one address per line: sudo hwl-admin-pin --add-admin
 DEFAULT_ADMINS = {"shivkforindia@gmail.com"}  # used only if that file is missing (shiv@chausima.com was removed after the 19 Nov break-in)
@@ -410,7 +410,7 @@ var m=document.getElementById("msg"),o=document.getElementById("out");if(!pw){m.
 busy=true;m.className="";m.textContent="Working…";fetch(location.pathname,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pw:pw,a:b.dataset.a})})
 .then(function(r){return r.json()}).then(function(j){busy=false;if(j.error){m.className="bad";m.textContent=j.error;return}m.textContent=j.msg||"";
 if(j.status){var s=j.status;o.innerHTML='<div class="card"><b>'+(s.lock?"🔒 Lockdown is ON":s.restarting?"↻ Restarting":"✅ No lockdown")+'</b><br>Services running: '+s.running+' of '+s.total+(s.down.length?'<br>Down: '+esc(s.down.join(", ")):"")+'</div>'}
-if(j.log){o.innerHTML='<div class="card"><b>Last HWL Admin actions (newest first, UK time)</b><table>'+j.log.map(function(x){return"<tr><td>"+esc(x.at)+"</td><td>"+esc(x.who)+"<br>"+esc(x.ip)+"</td><td>"+esc(x.action)+" "+esc(x.detail)+" <i>"+esc(x.result)+"</i></td></tr>"}).join("")+"</table></div>"}
+if(j.log){o.innerHTML='<div class="card"><b>Last HWL Admin actions (newest first, UTC)</b><table>'+j.log.map(function(x){return"<tr><td>"+esc(x.at)+"</td><td>"+esc(x.who)+"<br>"+esc(x.ip)+"</td><td>"+esc(x.action)+" "+esc(x.detail)+" <i>"+esc(x.result)+"</i></td></tr>"}).join("")+"</table></div>"}
 }).catch(function(){busy=false;m.className="bad";m.textContent="Couldn't reach the server."})};
 </script></body></html>"""
 

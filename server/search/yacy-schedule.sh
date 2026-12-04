@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Chausima Search: YaCy crawls hard at night and gently in the day, automatically.
-#   night (20:00-06:00 UK time) is maintenance time: YaCy gets TOP priority and nearly all the cores
+#   night (20:00-06:00 UTC) is maintenance time: YaCy gets TOP priority and nearly all the cores
 #        (every core but 0.1), 1000 pages a minute
-#   day   (06:00-20:00 UK time): YaCy gets LOWEST priority and a third of the cores (at least half a core),
+#   day   (06:00-20:00 UTC): YaCy gets LOWEST priority and a third of the cores (at least half a core),
 #        120 pages a minute, so the Launchpad, AI and mail always go first
 #   Limits follow the number of cores, so a bigger server (e.g. 3 cores) is used automatically.
 # Installs /usr/local/bin/yacy-mode and two systemd timers. Safe to re-run.
@@ -10,7 +10,7 @@ set -e
 sudo tee /usr/local/bin/yacy-mode >/dev/null <<'MODE'
 #!/usr/bin/env bash
 # usage: yacy-mode day|night|auto
-m="$1"; [ "$m" = auto ] || [ -z "$m" ] && { h=$(TZ=Europe/London date +%H); if [ "$h" -ge 20 ] || [ "$h" -lt 6 ]; then m=night; else m=day; fi; }
+m="$1"; [ "$m" = auto ] || [ -z "$m" ] && { h=$(TZ=UTC date +%H); if [ "$h" -ge 20 ] || [ "$h" -lt 6 ]; then m=night; else m=day; fi; }
 PW=$(sed -n 's/^YACY_ADMIN_PASS=//p' /etc/chausima-yacy.env)
 N=$(nproc)
 if [ "$m" = night ]; then CPUS=$(awk -v n=$N 'BEGIN{printf "%.2f", n-0.1}'); SHARES=4096; PPM=1000
@@ -34,7 +34,7 @@ sudo tee /etc/systemd/system/yacy-day.timer >/dev/null <<'T'
 [Unit]
 Description=YaCy gentle from 6am (UK)
 [Timer]
-OnCalendar=*-*-* 06:00:00 Europe/London
+OnCalendar=*-*-* 06:00:00 UTC
 Persistent=true
 [Install]
 WantedBy=timers.target
@@ -43,7 +43,7 @@ sudo tee /etc/systemd/system/yacy-night.timer >/dev/null <<'T'
 [Unit]
 Description=YaCy full power and priority from 8pm (UK, maintenance time)
 [Timer]
-OnCalendar=*-*-* 20:00:00 Europe/London
+OnCalendar=*-*-* 20:00:00 UTC
 Persistent=true
 [Install]
 WantedBy=timers.target
