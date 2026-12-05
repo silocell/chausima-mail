@@ -89,6 +89,8 @@ footer b{color:var(--ink)}
                     addresses are allowed as next.
    ?sso=<request>   "Sign in with Chausima" (Chausima ID) for Chausima tools like the Suite: sign in with Microsoft or
                     Google (your Launchpad account, linked to a Chausima account) or a Chausima username and password,
+                    then continue to the app. For Launchpad apps, "Chausima account" means a Chausima Mail address
+                    (checked by the chausima-login function),
                     then continue to the app. */
 (function () {
   "use strict";
@@ -125,12 +127,15 @@ footer b{color:var(--ink)}
   function setKind(k) {
     kind = k;
     document.querySelectorAll("#which button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === k)); });
-    $("userLabel").textContent = k === "chausima" ? "Chausima username" : "Email";
+    var mail = k === "chausima" && !sso;  /* Launchpad apps: a Chausima Mail address; Chausima tools: a Chausima username */
+    $("userLabel").textContent = k === "chausima" ? (mail ? "Chausima address" : "Chausima username") : "Email";
     $("user").setAttribute("inputmode", k === "chausima" ? "text" : "email");
-    $("user").placeholder = k === "chausima" ? "yourname" : "you@school.uk";
+    $("user").placeholder = k === "chausima" ? (mail ? "name@chausima.com" : "yourname") : "you@school.uk";
     $("err").textContent = "";
     var l = $("links"); l.textContent = "";
-    if (k === "chausima") {
+    if (k === "chausima" && !sso) {
+      l.textContent = "Use your Chausima Mail address and password.";
+    } else if (k === "chausima") {
       var a = document.createElement("a"); a.href = "https://chausima.com/account/" + (sso ? "?sso=" + encodeURIComponent(sso) : ""); a.textContent = "Create a Chausima account";
       l.appendChild(document.createTextNode("No Chausima account? ")); l.appendChild(a);
     } else {
@@ -187,15 +192,29 @@ footer b{color:var(--ink)}
     var u = $("user").value.trim(), p = $("pass").value;
     if (!u || !p) return fail("Type your " + (kind === "chausima" ? "username" : "email") + " and password.");
     $("go").disabled = true; $("err").textContent = "";
-    if (kind === "chausima") {
+    if (kind === "chausima" && sso) {
       idCall("/login", { username: u, password: p }).then(function (j) {
         $("go").disabled = false;
         if (!j.ok) return fail(j.reason || "That username and password don't match.");
         $("pass").value = "";
-        if (sso) return approve(j.token);
-        try { localStorage.setItem("chz.session", j.token); } catch (e2) {}
-        location.replace("https://chausima.com/account/");
+        return approve(j.token);
       });
+    } else if (kind === "chausima") {
+      if (!sb) { $("go").disabled = false; return fail("Can't reach the sign-in service. Check your connection."); }
+      if (u.indexOf("@") < 0) u += "@chausima.com";
+      fetch(API + "/functions/v1/chausima-login", { method: "POST",
+        headers: { "content-type": "application/json", apikey: ANON, Authorization: "Bearer " + ANON },
+        body: JSON.stringify({ email: u, password: p }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (j) {
+        if (!j || !j.ok) { $("go").disabled = false; return fail((j && j.reason) || "That address and password don't match."); }
+        return sb.auth.verifyOtp({ token_hash: j.token_hash, type: "email" }).then(function (r) {
+          $("go").disabled = false; $("pass").value = "";
+          if (r.error || !r.data || !r.data.session) return fail("Couldn't finish signing in. Try again.");
+          handBack(r.data.session);
+        });
+      })
+      .catch(function () { $("go").disabled = false; fail("Can't reach the sign-in service. Check your connection."); });
     } else {
       if (!sb) { $("go").disabled = false; return fail("Can't reach the sign-in service. Check your connection."); }
       sb.auth.signInWithPassword({ email: u, password: p }).then(function (r) {
