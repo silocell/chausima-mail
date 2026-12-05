@@ -15,7 +15,8 @@ Listens on 127.0.0.1:8721; Caddy serves it at https://<design host>/remix/api/.
   GET  /remix/api/job/<id>               where your job is up to (yours only)
 
 Safety, in order:
-  - signed-in Launchpad users only (the sign-in's signature is checked here), 25 goes a day each;
+  - signed-in Launchpad users only (the sign-in's signature is checked here), 25 goes a day each (unlimited for
+    priority users and admins: the owner, testers, extra admins, helpers and Verified pupils, as in Game Maker);
   - web addresses: ordinary public pages only (no IP addresses, local names, odd ports, private addresses or our own
     servers), and the HWL Browser's school-safety check (linkcheck) must say the page is OK;
   - every request is read first by the same safeguard Game Maker uses (the AI is asked what the pupil is really
@@ -44,6 +45,9 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 LLM_URL = os.environ.get("LAUNCHPAD_LLM_URL", "").rstrip("/")
 LLM_KEY = os.environ.get("LAUNCHPAD_LLM_KEY", "")
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+SERVICE_KEY = os.environ.get("SERVICE_ROLE_KEY", "")       # read-only use: who is an admin / priority (never leaves this service)
+OWNER = "shivkforindia@gmail.com"
+TESTERS = {"26paaa@hatchend.harrow.sch.uk", "26pash@hatchend.harrow.sch.uk"}   # the same as Game Maker's
 MODEL = os.environ.get("REMIX_MODEL", "gpt-oss-120b")
 MODELS_OK = set(m for m in os.environ.get("REMIX_MODELS", "gpt-oss-120b,glm-5.2,deepseek-v4.1-flash,gemma-4-26b").split(",") if m)
 PER_DAY = int(os.environ.get("REMIX_PER_DAY", "25"))
@@ -98,7 +102,39 @@ def who(auth_header):
         raise Refused("Sign in on the Homework Launchpad to use Remix.", 401)
     if claims.get("exp", 0) < time.time() or claims.get("role") != "authenticated" or not claims.get("sub"):
         raise Refused("Your sign-in has expired. Sign in on the Homework Launchpad again.", 401)
-    return str(claims["sub"]), tok
+    return str(claims["sub"]), tok, str(claims.get("email") or "").lower()
+
+
+# ---------- unlimited goes: priority users and admins (the same people Game Maker treats as priority) ----------
+_priority = {}
+
+
+def _rest(table, query):
+    req = urllib.request.Request(f"{GATEWAY}/rest/v1/{table}?{query}", headers={"apikey": SERVICE_KEY, "Authorization": "Bearer " + SERVICE_KEY})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+
+
+def unlimited(person, email):
+    """The owner, testers, extra admins, helpers and pupils with the Verified tick. Remembered for 10 minutes."""
+    if email == OWNER or email in TESTERS:
+        return True
+    hit = _priority.get(person)
+    if hit and time.time() - hit[1] < 600:
+        return hit[0]
+    yes = False
+    if SERVICE_KEY and email:
+        q = urllib.parse.quote
+        try:
+            xa = _rest("extra_admins", "select=enabled&email=eq." + q(email))
+            hp = _rest("helpers", "select=email&limit=1&email=ilike." + q(re.sub(r"([%_\\*])", r"\\\1", email)))
+            vf = _rest("game_verified", "select=user_id&user_id=eq." + q(person))
+            yes = any(r.get("enabled") for r in xa) or bool(hp) or bool(vf)
+        except Exception as e:
+            log("priority check", type(e).__name__)
+            return hit[0] if hit else False
+    _priority[person] = (yes, time.time())
+    return yes
 
 
 # ---------- goes per day ----------
@@ -470,7 +506,7 @@ def tidy():
 
 
 # ---------- starting a job ----------
-def start(person, tok, body):
+def start(person, tok, body, email=""):
     mode = body.get("mode")
     if mode not in ("site", "make", "inside"):
         raise Refused("Choose what Remix should do.")
@@ -481,11 +517,13 @@ def start(person, tok, body):
         raise Refused("Say what you want in a few words (up to 2,000 characters).")
     kind = body.get("kind") if body.get("kind") in STACKS else "website"
     url = fname = up = None
+    free = unlimited(person, email)
     with lock:
-        if used_today(person) >= PER_DAY:
+        if not free and used_today(person) >= PER_DAY:
             raise Refused(f"You've used all {PER_DAY} goes for today. More tomorrow!", 429)
-        if sum(1 for j in jobs.values() if j["who"] == person and j["state"] in ("queued", "running")) >= 2:
-            raise Refused("You already have two waiting. Let one finish first.", 429)
+        waiting = 3 if free else 2
+        if sum(1 for j in jobs.values() if j["who"] == person and j["state"] in ("queued", "running")) >= waiting:
+            raise Refused(f"You already have {waiting} waiting. Let one finish first.", 429)
         if len(queue) >= 60:
             raise Refused("Remix is very busy right now. Try again later.", 429)
     if mode == "site":
@@ -521,13 +559,14 @@ def start(person, tok, body):
     return public(j)
 
 
-def take_upload(person, name, rfile, length):
+def take_upload(person, name, rfile, length, email=""):
     name = os.path.basename(str(name or "")).strip()
     name = re.sub(r"[^\w.\- ]", "_", name)[:120].strip(". ") or "file"
     if length <= 0 or length > UPLOAD_MAX:
         raise Refused("Files can be up to 50 MB.", 413)
+    free = unlimited(person, email)
     with lock:
-        if used_today(person) >= PER_DAY:
+        if not free and used_today(person) >= PER_DAY:
             raise Refused(f"You've used all {PER_DAY} goes for today. More tomorrow!", 429)
         if sum(1 for u in uploads.values() if u["who"] == person) >= 3:
             raise Refused("Use the file you already uploaded, or wait a little.", 429)
@@ -570,12 +609,13 @@ class Api(http.server.BaseHTTPRequestHandler):
             if path.path == "/remix/api/health":
                 with lock:
                     return self.send(200, {"ok": True, "queue": len(queue), "running": len(running), "guard": guard_ok()})
-            person, tok = who(self.headers.get("Authorization", ""))
+            person, tok, email = who(self.headers.get("Authorization", ""))
             if method == "GET" and path.path == "/remix/api/me":
+                free = unlimited(person, email)
                 with lock:
                     mine = sorted((j for j in jobs.values() if j["who"] == person), key=lambda j: -j["created"])[:20]
-                    return self.send(200, {"left": max(0, PER_DAY - used_today(person)), "per_day": PER_DAY, "queue": len(queue),
-                                           "jobs": [public(j) for j in mine]})
+                    return self.send(200, {"left": None if free else max(0, PER_DAY - used_today(person)), "unlimited": free,
+                                           "per_day": PER_DAY, "queue": len(queue), "jobs": [public(j) for j in mine]})
             m = re.fullmatch(r"/remix/api/job/([0-9a-f]{32})", path.path)
             if method == "GET" and m:
                 j = jobs.get(m.group(1))
@@ -585,7 +625,7 @@ class Api(http.server.BaseHTTPRequestHandler):
             if method == "POST" and path.path == "/remix/api/upload":
                 q = urllib.parse.parse_qs(path.query)
                 length = int(self.headers.get("content-length") or 0)
-                return self.send(200, take_upload(person, (q.get("name") or [""])[0], self.rfile, length))
+                return self.send(200, take_upload(person, (q.get("name") or [""])[0], self.rfile, length, email))
             if method == "POST" and path.path == "/remix/api/start":
                 length = int(self.headers.get("content-length") or 0)
                 if length > 20000:
@@ -594,7 +634,7 @@ class Api(http.server.BaseHTTPRequestHandler):
                     body = json.loads(self.rfile.read(length) or b"{}")
                 except ValueError:
                     raise Refused("That didn't arrive properly. Try again.")
-                return self.send(200, start(person, tok, body))
+                return self.send(200, start(person, tok, body, email))
             raise Refused("Not found.", 404)
         except Refused as e:
             self.send(e.code, {"error": str(e)})

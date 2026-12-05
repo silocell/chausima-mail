@@ -303,9 +303,12 @@ h2.sec{font:700 1.4rem/1.2 var(--display);color:var(--ink);margin:38px 0 12px}
   var details = {};
   function refresh(){
     return call("GET", "/me").then(function(me){
-      $("left").textContent = me.left + " of " + me.per_day + " goes left today";
-      $("go").disabled = me.left <= 0;
-      if (me.left <= 0) say("You've used all your goes for today. More tomorrow!", true);
+      if (me.unlimited) { $("left").textContent = "Unlimited goes"; $("go").disabled = false; }
+      else {
+        $("left").textContent = me.left + " of " + me.per_day + " goes left today";
+        $("go").disabled = me.left <= 0;
+        if (me.left <= 0) say("You've used all your goes for today. More tomorrow!", true);
+      }
       var busy = me.jobs.filter(function(j){ return j.state === "queued" || j.state === "running"; });
       return Promise.all(busy.map(function(j){ return call("GET", "/job/" + j.id).then(function(d){ details[j.id] = d; return d; }, function(){ return null; }); })).then(function(){
         var ul = $("jobs"); ul.textContent = "";

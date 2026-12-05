@@ -36,12 +36,14 @@ VOLOPT=""
 docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q selinux && VOLOPT=",Z"
 umask 077
 { echo "JWT_SECRET=$(val JWT_SECRET)"; echo "ANON_KEY=$(val ANON_KEY)"; echo "GROQ_API_KEY=$(val GROQ_API_KEY)"
+  SRK="$(val SERVICE_ROLE_KEY)"; [ -n "$SRK" ] || SRK="$(val SUPABASE_SERVICE_ROLE_KEY)"; echo "SERVICE_ROLE_KEY=$SRK"
   echo "LAUNCHPAD_LLM_KEY=$(val LAUNCHPAD_LLM_KEY)"; echo "LAUNCHPAD_LLM_URL=${LLM_URL%/}"; echo "REMIX_VOLUME_OPT=$VOLOPT"; } > $E.new
 umask 022
 chmod 600 $E.new; chown root:root $E.new; mv $E.new $E
 for k in JWT_SECRET ANON_KEY LAUNCHPAD_LLM_KEY LAUNCHPAD_LLM_URL; do
   if grep -q "^$k=.\+" $E; then echo "$k: found"; else echo "$k: MISSING - Remix won't work until it's there"; fi
 done
+grep -q "^SERVICE_ROLE_KEY=.\+" $E && echo "SERVICE_ROLE_KEY: found (to know who's a priority user or admin)" || echo "SERVICE_ROLE_KEY: not found (only you and the testers get unlimited goes)"
 grep -q "^GROQ_API_KEY=.\+" $E && echo "GROQ_API_KEY: found (backup safeguard)" || echo "GROQ_API_KEY: not found (the gateway alone does the safeguard)"
 
 say "Craft Anything (newest release for ARM Linux)"
