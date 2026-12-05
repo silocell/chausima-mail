@@ -20,7 +20,7 @@ install -m 755 "$HERE/fetch.py" /usr/local/lib/chausima-design/fetch.py
 install -m 644 "$HERE/brand.py" /usr/local/lib/chausima-design/brand.py
 rm -f /usr/local/lib/chausima-design/logo.py
 mkdir -p /usr/local/lib/chausima-design/logo
-install -m 644 "$HERE"/logo/*.png "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
+install -m 644 "$HERE"/logo/*.png "$HERE"/logo/replace.json "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
 install -m 644 "$HERE/logo/chausima.svg" $R/chausima.svg
 
 say "apps (first time: up to about 1 GB for all 17, several minutes)"

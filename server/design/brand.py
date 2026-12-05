@@ -20,7 +20,7 @@ import glob, gzip, hashlib, os, re, struct, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGOS = os.environ.get("CHZ_LOGO_DIR", os.path.join(HERE, "logo"))
-VERSION = 1          # bump when these rules change: every app is then downloaded and rebranded again
+VERSION = 2          # bump when these rules change: every app is then downloaded and rebranded again
 
 # The ArtCraft mark (docs/brand/artcraft-mark.svg, viewBox -10 -19.42 136.34 136.34), and the Chausima ring
 # (logo/chausima.svg's five arcs, one colour) drawn in the same box, in no more characters. Checked with the
@@ -93,7 +93,25 @@ def padded_png(png, length):
     return png[:-12] + chunk + png[-12:]
 
 
-def our_logo(w, h):
+def _replacements():
+    try:
+        import json
+        return json.load(open(os.path.join(LOGOS, "replace.json")))
+    except Exception:
+        return {}
+
+
+REPLACE = _replacements()   # sha256 of an ArtCraft picture -> our picture of exactly the same size
+
+
+def our_logo(w, h, orig=None):
+    if orig is not None:
+        name = REPLACE.get(hashlib.sha256(orig).hexdigest())
+        p = os.path.join(LOGOS, name) if name else None
+        if p and os.path.isfile(p):
+            b = open(p, "rb").read()
+            if png_size(b) == (w, h):
+                return b
     p = os.path.join(LOGOS, f"chausima-{w}.png")
     return open(p, "rb").read() if w == h and os.path.isfile(p) else None
 
@@ -110,7 +128,7 @@ def rebrand_bytes(b, brand_pngs=()):
         if len(pic) < 200 or pic not in b:
             continue
         size = png_size(pic)
-        new = our_logo(*size) if size else None
+        new = our_logo(*size, orig=pic) if size else None
         new = padded_png(new, len(pic)) if new else None
         if new:
             counts["mark picture"] = counts.get("mark picture", 0) + b.count(pic)
@@ -203,7 +221,7 @@ def rebrand(site, brand_pngs=()):
         b = open(f, "rb").read()
         if b in brand_pngs:
             size = png_size(b)
-            new = our_logo(*size) if size else None
+            new = our_logo(*size, orig=b) if size else None
             if new:
                 open(f, "wb").write(new)
                 total += 1

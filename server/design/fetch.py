@@ -43,8 +43,23 @@ APPS = [
 UA = {"User-Agent": "chausima-design-installer", "Accept": "application/vnd.github+json"}
 
 
+TOKEN_FILE = os.environ.get("GITHUB_TOKEN_FILE", "/etc/chausima-design/github-token")
+
+
+def _token():
+    """A read-only GitHub token saved by github-login.sh (5,000 checks an hour instead of 60), or None."""
+    try:
+        t = open(TOKEN_FILE).read().strip()
+        return t if re.fullmatch(r"[A-Za-z0-9_]{20,255}", t) else None
+    except OSError:
+        return None
+
+
 def get(url, timeout=60):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+    headers = dict(UA)
+    if url.startswith(API + "/") and _token():      # only ever sent to GitHub's API
+        headers["Authorization"] = "Bearer " + _token()
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
         return r.read()
 
 
