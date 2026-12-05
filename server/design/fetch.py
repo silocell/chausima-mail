@@ -10,7 +10,7 @@ ArtCraft brand licence requires that of a modified version. Each app keeps its o
 and each app's licence and notice files are kept in its folder, as MIT and Apache-2.0 require.
 An app whose version hasn't changed isn't downloaded again. A failed download keeps the old copy.
 """
-import io, json, os, re, shutil, sys, urllib.request, zipfile
+import io, json, os, re, shutil, sys, time, urllib.request, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brand
 
@@ -207,8 +207,19 @@ def main(root):
         entry = {"id": aid, "name": name, "blurb": blurb, "colour": colour, "repo": repo,
                  "source": f"https://github.com/{OWNER}/{repo}"}
         prev = old.get(aid, {})
+        # GitHub allows 60 checks an hour without signing in: an app that's installed, rebranded under the
+        # current rules and was checked in the last 12 hours isn't checked again (FORCE_CHECK=1 to override)
+        if (prev.get("web") and prev.get("brand") == brand.VERSION and time.time() - prev.get("checked", 0) < 12 * 3600
+                and os.environ.get("FORCE_CHECK") != "1" and os.path.isfile(os.path.join(root, "apps", aid, "index.html"))):
+            print(f"  {name}: {prev.get('version')} (checked recently)")
+            ipath = os.path.join(root, "apps", aid + "-icon.png")
+            if os.path.isfile(ipath):
+                brand.set_favicon(os.path.join(root, "apps", aid), f"../{aid}-icon.png")
+            result.append(prev)
+            continue
         try:
             rels = json.loads(get(f"{API}/repos/{OWNER}/{repo}/releases?per_page=20"))
+            entry["checked"] = time.time()
         except Exception as e:
             print(f"  {name}: couldn't check for updates ({e})")
             if prev:
