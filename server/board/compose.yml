@@ -1,0 +1,16 @@
+# Board (Excalidraw, MIT). Only Caddy on this computer reaches it. Nothing is stored on the server:
+# drawings stay in each person's browser, and live sessions are passed through encrypted.
+name: chz-board
+services:
+  web:
+    build: { context: ./src }
+    image: chz-board-web:local
+    restart: unless-stopped
+    ports: ["127.0.0.1:8733:80"]
+  room:
+    build: { context: ./room-src, dockerfile: Dockerfile.chz }
+    image: chz-board-room:local
+    restart: unless-stopped
+    environment:
+      CORS_ORIGIN: "https://board.chausima.com"
+    ports: ["127.0.0.1:8731:80"]

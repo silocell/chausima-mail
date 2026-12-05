@@ -8,6 +8,8 @@ expiry, and records who created something and when, in /var/log/chz-send/created
 size, address). It can't record what was sent: Send never sees it unencrypted. Records older than 30 days are removed.
 Each account can create up to SEND_PER_DAY things a day (pieces of one big file count once).
 
+/signed-in only checks the sign-in (Launchpad Board uses it for live sessions); nothing is recorded or counted.
+
 Listens on 127.0.0.1:8723. Python standard library only.
 """
 import base64, hashlib, hmac, http.server, json, os, re, threading, time, urllib.parse
@@ -113,6 +115,8 @@ class Gate(http.server.BaseHTTPRequestHandler):
         who = check(tok) if tok else None
         if not who:
             return self.answer(401, "Sign in on the Homework Launchpad to send something.")
+        if self.path.startswith("/signed-in"):      # Launchpad Board's live sessions: just signed in, nothing recorded
+            return self.answer(200)
         uri = self.headers.get("X-Forwarded-Uri", "")
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(uri).query)
         piece = "u" in q and (q.get("i") or ["0"])[0] != "0"        # a later piece of a big file: already counted
