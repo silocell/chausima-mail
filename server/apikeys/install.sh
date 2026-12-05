@@ -30,9 +30,11 @@ val() {
 [ -s $E/admin-secret ] || { python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > $E/admin-secret; }
 chmod 600 $E/admin-secret; chown root:root $E/admin-secret
 umask 077
-{ echo "JWT_SECRET=$(val JWT_SECRET)"; echo "ANON_KEY=$(val ANON_KEY)"; echo "HWLAPI_ADMIN_SECRET=$(cat $E/admin-secret)"; } > $E/env.new
+{ echo "JWT_SECRET=$(val JWT_SECRET)"; echo "ANON_KEY=$(val ANON_KEY)"; echo "HWLAPI_ADMIN_SECRET=$(cat $E/admin-secret)"
+  SRK="$(val SERVICE_ROLE_KEY)"; [ -n "$SRK" ] || SRK="$(val SUPABASE_SERVICE_ROLE_KEY)"; echo "SERVICE_ROLE_KEY=$SRK"; } > $E/env.new
 umask 022
 chmod 640 $E/env.new; chown root:hwlapi $E/env.new; mv $E/env.new $E/env
+grep -q "^SERVICE_ROLE_KEY=.\+" $E/env && echo "SERVICE_ROLE_KEY: found (to know admins and priority users)" || echo "SERVICE_ROLE_KEY: not found (admins and priority get normal key limits)"
 for k in JWT_SECRET ANON_KEY; do grep -q "^$k=.\+" $E/env && echo "$k: found" || echo "$k: MISSING - keys can't be used until it's there"; done
 
 say "the service"

@@ -33,7 +33,7 @@ p{margin:0 0 12px}
 .btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 input{min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--card);color:var(--text);flex:1;min-width:0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.tiers{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 4px}
 .tier{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
 .tier b{display:block;color:var(--ink)}
 .tier .n{font-size:1.3rem;font-weight:800;color:var(--ink)}
@@ -70,7 +70,8 @@ footer b{color:var(--ink)}
     <div class="tiers">
       <div class="tier"><b>Free key</b><span class="n" id="nFree">1,000</span> <small>calls a day</small><br><small>No sign-in. The safety check only.</small></div>
       <div class="tier"><b>Launchpad key</b><span class="n" id="nUser">25,000</span> <small>calls a day</small><br><small>Signed in. Every service, including Launchpad AI and Remix.</small></div>
-      <div class="tier"><b>Unlimited</b><span class="n">∞</span><br><small>Any key, with an admin code from HWL Systems.</small></div>
+      <div class="tier"><b>Priority</b><span class="n" id="nPri">100,000</span> <small>calls a day</small><br><small>Launchpad keys of helpers and Verified pupils.</small></div>
+      <div class="tier"><b>Unlimited</b><span class="n">∞</span><br><small>Admins' keys, or any key with an admin code from HWL Systems.</small></div>
     </div>
   </section>
 
@@ -180,7 +181,7 @@ footer b{color:var(--ink)}
     api("GET", "/keys", null, tok).then(function (j) {
       $("mineErr").textContent = "";
       $("keys").innerHTML = j.keys.map(function (k) {
-        var kind = k.tier === "unlimited" ? '<span class="pill unl">Unlimited</span>' : '<span class="pill">Launchpad</span>';
+        var kind = { admin: '<span class="pill unl">Admin · unlimited</span>', unlimited: '<span class="pill unl">Unlimited</span>', priority: '<span class="pill">Priority</span>' }[k.tier] || '<span class="pill">Launchpad</span>';
         var made = new Date(k.made * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
         return "<tr><td><b>" + esc(k.name) + "</b><br><small>" + esc(k.starts) + " · made " + esc(made) + "</small></td><td>" + kind + "</td><td>" +
           Number(k.today).toLocaleString("en-GB") + (k.limit ? " <small>/ " + Number(k.limit).toLocaleString("en-GB") + "</small>" : "") +
@@ -224,7 +225,8 @@ footer b{color:var(--ink)}
 
   /* the real limits, from the API */
   fetch("/api/").then(function (r) { return r.json(); }).then(function (j) {
-    if (j.limits) { $("nFree").textContent = Number(j.limits.free).toLocaleString("en-GB"); $("nUser").textContent = Number(j.limits.launchpad).toLocaleString("en-GB"); }
+    if (j.limits) { $("nFree").textContent = Number(j.limits.free).toLocaleString("en-GB"); $("nUser").textContent = Number(j.limits.launchpad).toLocaleString("en-GB");
+      if (j.limits.priority) $("nPri").textContent = Number(j.limits.priority).toLocaleString("en-GB"); }
   }).catch(function () {});
 
   draw();

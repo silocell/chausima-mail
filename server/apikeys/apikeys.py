@@ -2,7 +2,8 @@
 """HWL Systems API keys (auth.chausima.com/apikeys): one key to call HWL Systems services from your own code.
 
 Anyone can make a key. Without signing in it's a "free" key: only the free services, a smaller daily limit.
-Signed in with a Launchpad account it's a "Launchpad" key: every service, a bigger daily limit. An admin code
+Signed in with a Launchpad account it's a "Launchpad" key: every service, a bigger daily limit. Keys of priority
+users (helpers, Verified pupils, testers) get a bigger limit still, and admins' keys are always unlimited. An admin code
 (made by Shiv in HWL Admin, one use each) makes a key unlimited; Shiv can switch that off again there.
 
 Services
@@ -30,6 +31,8 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 ADMIN_SECRET = os.environ.get("HWLAPI_ADMIN_SECRET", "")
 FREE_PER_DAY = int(os.environ.get("HWLAPI_FREE_PER_DAY", "1000"))
 USER_PER_DAY = int(os.environ.get("HWLAPI_USER_PER_DAY", "25000"))
+PRIORITY_PER_DAY = int(os.environ.get("HWLAPI_PRIORITY_PER_DAY", "100000"))   # helpers, Verified pupils, testers
+SERVICE_KEY = os.environ.get("SERVICE_ROLE_KEY", "")   # only to ask the database who's an admin or priority (hwl_rank)
 PER_MINUTE = int(os.environ.get("HWLAPI_PER_MINUTE", "120"))           # bursts, every key (unlimited: 5x)
 FREE_KEYS_PER_IP = int(os.environ.get("HWLAPI_FREE_KEYS_PER_IP", "3"))  # free keys made per address per day
 USER_KEYS_MAX = int(os.environ.get("HWLAPI_USER_KEYS_MAX", "10"))       # active keys per Launchpad account
@@ -158,12 +161,41 @@ def find_key(key):
     return dict(k)
 
 
+_ranks = {}
+
+
+def rank(owner):
+    """'admin', 'priority' or 'normal' for a Launchpad account (the database's hwl_rank, remembered 10 minutes)."""
+    if not owner:
+        return "normal"
+    hit = _ranks.get(owner)
+    if hit and time.time() - hit[1] < 600:
+        return hit[0]
+    r = "normal"
+    if SERVICE_KEY:
+        try:
+            st, ct, raw = post_json(GATEWAY + "/rest/v1/rpc/hwl_rank", {"u": owner}, {"apikey": SERVICE_KEY, "Authorization": "Bearer " + SERVICE_KEY}, timeout=8)
+            v = json.loads(raw or b"null") if st == 200 else None
+            r = v if v in ("admin", "priority", "normal") else (hit[0] if hit else "normal")
+        except Exception as e:
+            log("rank", type(e).__name__)
+            r = hit[0] if hit else "normal"
+    _ranks[owner] = (r, time.time())
+    return r
+
+
 def tier(k):
-    return "unlimited" if k["unlimited"] else ("launchpad" if k["owner"] else "free")
+    rk = rank(k["owner"])
+    if rk == "admin":
+        return "admin"
+    if k["unlimited"]:
+        return "unlimited"
+    return "priority" if rk == "priority" else ("launchpad" if k["owner"] else "free")
 
 
 def day_limit(k):
-    return None if k["unlimited"] else (USER_PER_DAY if k["owner"] else FREE_PER_DAY)
+    t = tier(k)
+    return None if t in ("admin", "unlimited") else {"priority": PRIORITY_PER_DAY, "launchpad": USER_PER_DAY, "free": FREE_PER_DAY}[t]
 
 
 def used(c, kid, day=None):
@@ -176,15 +208,15 @@ def spend(k, service):
     if s["signed_in"] and not k["owner"]:
         raise Refused(s["name"] + " needs a Launchpad key: sign in on auth.chausima.com/apikeys and make one there.", 403)
     now = time.time()
+    t, lim = tier(k), day_limit(k)      # asks the database (outside the lock) at most every 10 minutes
     with lock:
         w = minute.get(k["id"])
         if not w or now - w[0] >= 60:
             w = minute[k["id"]] = [now, 0]
         w[1] += 1
-        if w[1] > PER_MINUTE * (5 if k["unlimited"] else 1):
+        if w[1] > PER_MINUTE * {"admin": 5, "unlimited": 5, "priority": 2}.get(t, 1):
             raise Refused("Slow down: that's a lot of calls in one minute.", 429)
         c = db()
-        lim = day_limit(k)
         if lim is not None and used(c, k["id"]) >= lim:
             c.close()
             raise Refused("This key has used its %s calls for today. It starts again at midnight (UK winter time)." % format(lim, ","), 429)
@@ -328,7 +360,7 @@ def linkcheck(k, body):
 def guide():
     return {"name": "HWL Systems API", "keys": "https://auth.chausima.com/apikeys/",
             "how": "Send your key as 'Authorization: Bearer hwl_...' (or 'X-Api-Key: hwl_...').",
-            "limits": {"free": FREE_PER_DAY, "launchpad": USER_PER_DAY, "unlimited": None, "per_minute": PER_MINUTE},
+            "limits": {"free": FREE_PER_DAY, "launchpad": USER_PER_DAY, "priority": PRIORITY_PER_DAY, "admin": None, "unlimited": None, "per_minute": PER_MINUTE},
             "services": [{"id": s, "name": v["name"], "needs_launchpad_key": v["signed_in"], "call": v["path"]} for s, v in SERVICES.items()]}
 
 
