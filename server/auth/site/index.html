@@ -102,13 +102,14 @@ footer b{color:var(--ink)}
   var sso = q.get("sso");
   var NAMES = { "civilinitiatives.org": "the Homework Launchpad", "ai.civilinitiatives.org": "Launchpad AI", "learn.civilinitiatives.org": "HWL Learning",
     "shop.civilinitiatives.org": "the Launchpad Shop", "design.civilinitiatives.org": "Launchpad Design", "send.civilinitiatives.org": "Launchpad Send",
-    "whiteboard.civilinitiatives.org": "Launchpad Board", "design.chausima.com": "Chausima Design", "chausima.com": "Chausima" };
+    "whiteboard.civilinitiatives.org": "Launchpad Board", "design.chausima.com": "Chausima Design", "chausima.com": "Chausima", "auth.chausima.com": "HWL Systems API keys" };
 
   function safeNext(u) {
     try {
       var x = new URL(u);
       if (x.protocol !== "https:" || x.username || x.password) return null;
-      if (!/(^|\.)(civilinitiatives\.org|chausima\.com)$/i.test(x.hostname) || /^auth\./i.test(x.hostname)) return null;
+      var keysPage = x.hostname === "auth.chausima.com" && x.pathname === "/apikeys/" && !x.search;   /* the API keys page, nothing else here */
+      if (!keysPage && (!/(^|\.)(civilinitiatives\.org|chausima\.com)$/i.test(x.hostname) || /^auth\./i.test(x.hostname))) return null;
       x.hash = "";
       return x.toString();
     } catch (e) { return null; }

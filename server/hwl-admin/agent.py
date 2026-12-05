@@ -547,6 +547,27 @@ def chz_find(uid):
 SPEEDS = {"gentle": 120, "normal": 400, "fast": 1000, "max": 1500}
 
 
+def hwlapi(what, body=None):
+    """The API keys service (server/apikeys) on this computer: admin codes and unlimited keys."""
+    try:
+        secret = open("/etc/hwl-api/admin-secret").read().strip()
+    except OSError:
+        raise ValueError("API keys aren't installed yet: run server/apikeys/install.sh.")
+    req = urllib.request.Request("http://127.0.0.1:8741/internal/" + what, data=json.dumps(body or {}).encode(), method="POST",
+                                 headers={"content-type": "application/json", "X-Admin-Secret": secret})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.load(e).get("error")
+        except Exception:
+            msg = None
+        raise ValueError(msg or "API keys said no.")
+    except OSError:
+        raise ValueError("The API keys service isn't running.")
+
+
 def act(body, who, ip):
     a = body.get("action")
     if a == "status":
@@ -571,7 +592,18 @@ def act(body, who, ip):
             raise ValueError("Unknown service.")
         r = subprocess.run(["docker", "logs", "--tail", "120", name], capture_output=True, text=True, timeout=20)
         return {"text": (r.stdout + r.stderr)[-20000:]}
+    if a == "apikeys":
+        return hwlapi("summary")
     # ---- everything below changes something, and is logged ----
+    if a == "apikey_code":
+        note = str(body.get("note") or "")[:80]
+        r = hwlapi("code", {"note": note})
+        audit(who, ip, a, "made an admin code" + (" for " + note if note else ""))   # the code itself isn't logged
+        return r
+    if a in ("apikey_limit", "apikey_delete"):
+        r = hwlapi("limit" if a == "apikey_limit" else "delete", {"id": str(body.get("id") or "")})
+        audit(who, ip, a, str(body.get("id") or ""))
+        return r
     if a == "restart":
         name = body.get("name", "")
         if name not in {c["name"] for c in containers()}:

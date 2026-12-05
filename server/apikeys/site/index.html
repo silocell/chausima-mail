@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API keys · HWL Systems</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%2317245c'/%3E%3Cpath d='M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#17245c;--text:#232838;--soft:#5f6680;--line:#dfe3ee;--blue:#1f4fd8;--bad:#b4341f;--ok:#17834a;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1222;--card:#161d33;--ink:#e9ecf8;--text:#e3e6f0;--soft:#a2a9c2;--line:#2a3456;--blue:#6f93ff;--bad:#f08a75;--ok:#5fd394;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 var(--font)}
+[hidden]{display:none!important}
+main{max-width:760px;margin:0 auto;padding:28px 16px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.mark{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+.mark svg{width:34px;height:34px}
+.who{color:var(--soft);font-size:.9rem;text-align:right}
+.who button{border:0;background:none;color:var(--blue);font:600 .9rem var(--font);cursor:pointer;padding:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 24px 20px;box-shadow:0 10px 40px rgba(23,36,92,.06);margin:0 0 16px}
+h1{font-size:1.8rem;line-height:1.2;margin:0 0 6px;color:var(--ink)}
+h2{font-size:1.15rem;margin:0 0 10px;color:var(--ink)}
+p{margin:0 0 12px}
+.soft{color:var(--soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font:600 1rem var(--font);cursor:pointer;text-decoration:none;padding:0 18px}
+.btn:hover{border-color:var(--soft)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.small{min-height:36px;font-size:.88rem;padding:0 12px}
+.btn:disabled{opacity:.6;cursor:default}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input{min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--card);color:var(--text);flex:1;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 4px}
+.tier{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.tier b{display:block;color:var(--ink)}
+.tier .n{font-size:1.3rem;font-weight:800;color:var(--ink)}
+.tier small{color:var(--soft)}
+.newkey{border:2px solid var(--ok);border-radius:14px;padding:14px;margin:14px 0 0}
+.newkey code{display:block;font:600 .95rem var(--mono);word-break:break-all;background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:600;font-size:.85rem}
+td small{color:var(--soft)}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:.8rem;font-weight:700;background:var(--bg);color:var(--ink)}
+.pill.unl{background:var(--ok);color:#fff}
+pre{font:.85rem/1.5 var(--mono);background:var(--bg);border-radius:12px;padding:12px 14px;overflow:auto;margin:8px 0 12px}
+.err{color:var(--bad);font-weight:600;min-height:1.2em;margin:8px 0 0}
+.ok{color:var(--ok);font-weight:600}
+footer{margin-top:22px;color:var(--soft);font-size:.85rem;text-align:center}
+footer b{color:var(--ink)}
+@media (max-width:600px){.tiers{grid-template-columns:1fr}.card{padding:20px 16px 16px}h1{font-size:1.5rem}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#17245c"/><path d="M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      HWL Systems
+    </div>
+    <div class="who" id="who"></div>
+  </div>
+
+  <section class="card">
+    <h1>API keys</h1>
+    <p class="soft">Use HWL Systems services from your own code, apps and websites with one key.</p>
+    <div class="tiers">
+      <div class="tier"><b>Free key</b><span class="n" id="nFree">1,000</span> <small>calls a day</small><br><small>No sign-in. The safety check only.</small></div>
+      <div class="tier"><b>Launchpad key</b><span class="n" id="nUser">25,000</span> <small>calls a day</small><br><small>Signed in. Every service, including Launchpad AI and Remix.</small></div>
+      <div class="tier"><b>Unlimited</b><span class="n">∞</span><br><small>Any key, with an admin code from HWL Systems.</small></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="makeT">Make a key</h2>
+    <div class="row">
+      <input id="name" maxlength="60" placeholder="What it's for, e.g. My homework bot" aria-label="What the key is for">
+      <button class="btn primary" id="make" type="button">Make a key</button>
+    </div>
+    <p class="soft" id="signHint" style="margin:12px 0 0">Making a free key. <a id="signLink" href="#" style="color:var(--blue);font-weight:600">Sign in</a> for a Launchpad key with every service and 25 times the calls.</p>
+    <div class="newkey" id="newKey" hidden>
+      <b class="ok">Your new key</b>
+      <code id="newKeyText"></code>
+      <div class="row"><button class="btn small" id="copy" type="button">Copy</button><span class="soft">Copy it now and keep it secret: it won't be shown again.</span></div>
+    </div>
+    <p class="err" id="makeErr" role="alert"></p>
+  </section>
+
+  <section class="card" id="mine" hidden>
+    <h2>Your keys</h2>
+    <table><thead><tr><th>Key</th><th>Kind</th><th>Today</th><th></th></tr></thead><tbody id="keys"></tbody></table>
+    <p class="err" id="mineErr" role="alert"></p>
+  </section>
+
+  <section class="card">
+    <h2>Got an admin code?</h2>
+    <p class="soft">An admin code from HWL Systems makes one key unlimited. Each code works once.</p>
+    <div class="row" style="margin-bottom:10px"><input id="rKey" placeholder="Your key (hwl_…)" autocomplete="off" spellcheck="false" aria-label="Your API key"></div>
+    <div class="row"><input id="rCode" placeholder="HWL-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Admin code">
+      <button class="btn" id="redeem" type="button">Use code</button></div>
+    <p class="err" id="rErr" role="alert"></p>
+  </section>
+
+  <section class="card">
+    <h2>How to use it</h2>
+    <p>Send your key with every call as <code>Authorization: Bearer hwl_…</code>. Everything is JSON. The list of services is at <a href="/api/" style="color:var(--blue)">auth.chausima.com/api</a>.</p>
+    <table>
+      <thead><tr><th>Service</th><th>Call</th><th>Keys</th></tr></thead>
+      <tbody>
+        <tr><td><b>Safety check</b><br><small>Is a web address OK for school?</small></td><td><code>POST /api/v1/linkcheck</code><br><small>{"url": "https://…"}</small></td><td>All</td></tr>
+        <tr><td><b>Launchpad AI</b><br><small>The Launchpad's AI, with its safety check. Chats show in your Launchpad AI.</small></td><td><code>POST /api/v1/ai/chat</code><br><small>{"message": "…", "thread"?: "…"}</small></td><td>Launchpad</td></tr>
+        <tr><td><b>Remix</b><br><small>Build a website from an idea or a web address.</small></td><td><code>POST /api/v1/remix/start</code><br><small>{"mode": "make" or "site", "request": "…", "url"?: "…"}</small><br><code>GET /api/v1/remix/job/&lt;id&gt;</code></td><td>Launchpad</td></tr>
+        <tr><td><b>Your key</b><br><small>Calls used today and what it can do.</small></td><td><code>GET /api/v1/me</code></td><td>All</td></tr>
+      </tbody>
+    </table>
+    <pre>curl https://auth.chausima.com/api/v1/ai/chat \
+  -H "Authorization: Bearer hwl_YOURKEY" \
+  -H "content-type: application/json" \
+  -d '{"message": "Explain photosynthesis in two sentences"}'</pre>
+    <p class="soft" style="margin:0">Launchpad AI and Remix keep their own safety checks and per-person limits, and Remix still has its goes per day. Calls reset at midnight (UK winter time). Bursts above 120 calls a minute are slowed down.</p>
+  </section>
+
+  <footer><b>Developed by Chausima, HWL Systems</b><br>Keep your keys secret. Anything done with a key counts as done by its owner.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var HERE = location.origin + "/apikeys/";
+  var tok = null, email = "";
+
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function claims(t) { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) { return null; } }
+
+  /* coming back from the sign-in page: the sign-in is in the address (#access_token=...); keep it for this tab only */
+  if (/access_token=/.test(location.hash)) {
+    var h = new URLSearchParams(location.hash.slice(1));
+    try { sessionStorage.setItem("hwl.apikeys", h.get("access_token") || ""); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
+  try { tok = sessionStorage.getItem("hwl.apikeys") || null; } catch (e) {}
+  var c = tok && claims(tok);
+  if (!c || !c.exp || c.exp * 1000 < Date.now() + 30000) { tok = null; try { sessionStorage.removeItem("hwl.apikeys"); } catch (e) {} }
+  else email = c.email || "";
+
+  var signIn = "/?next=" + encodeURIComponent(HERE);
+  $("signLink").href = signIn;
+
+  function api(method, path, body, bearer) {
+    var hd = { "content-type": "application/json" };
+    if (bearer) hd.Authorization = "Bearer " + bearer;
+    return fetch("/api" + path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return { error: "The API isn't answering." }; }).then(function (j) {
+        if (!r.ok || j.error) { var e = new Error(j.error || "Something went wrong."); e.status = r.status; throw e; } return j; }); })
+      .catch(function (e) { if (!e.status && !/answering|wrong|right|limit|key/i.test(e.message)) e.message = "Can't reach the API. Check your connection."; throw e; });
+  }
+  function expired(e) { if (e.status === 401 && tok) { tok = null; try { sessionStorage.removeItem("hwl.apikeys"); } catch (x) {} draw(); } }
+
+  function draw() {
+    if (tok) {
+      $("who").innerHTML = "Signed in as <b></b><br><button type=\"button\" id=\"out\">Sign out</button>";
+      $("who").querySelector("b").textContent = email || "your Launchpad account";
+      $("out").onclick = function () { tok = null; try { sessionStorage.removeItem("hwl.apikeys"); } catch (e) {} draw(); };
+      $("makeT").textContent = "Make a Launchpad key";
+      $("signHint").textContent = "Launchpad keys can use every service, up to 25,000 calls a day. You can have up to 10.";
+      $("mine").hidden = false; loadMine();
+    } else {
+      $("who").innerHTML = '<a class="btn small primary" href="' + esc(signIn) + '">Sign in</a>';
+      $("makeT").textContent = "Make a key";
+      $("signHint").innerHTML = 'Making a free key. <a href="' + esc(signIn) + '" style="color:var(--blue);font-weight:600">Sign in</a> for a Launchpad key with every service and 25 times the calls.';
+      $("mine").hidden = true;
+    }
+  }
+
+  function loadMine() {
+    api("GET", "/keys", null, tok).then(function (j) {
+      $("mineErr").textContent = "";
+      $("keys").innerHTML = j.keys.map(function (k) {
+        var kind = k.tier === "unlimited" ? '<span class="pill unl">Unlimited</span>' : '<span class="pill">Launchpad</span>';
+        var made = new Date(k.made * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+        return "<tr><td><b>" + esc(k.name) + "</b><br><small>" + esc(k.starts) + " · made " + esc(made) + "</small></td><td>" + kind + "</td><td>" +
+          Number(k.today).toLocaleString("en-GB") + (k.limit ? " <small>/ " + Number(k.limit).toLocaleString("en-GB") + "</small>" : "") +
+          '</td><td><button class="btn small" data-del="' + esc(k.id) + '">Delete</button></td></tr>';
+      }).join("") || '<tr><td colspan="4" class="soft">No keys yet.</td></tr>';
+    }).catch(function (e) { expired(e); $("mineErr").textContent = e.message; });
+  }
+
+  $("keys").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-del]"); if (!b) return;
+    if (!confirm("Delete this key? Anything using it stops working straight away.")) return;
+    b.disabled = true;
+    api("POST", "/keys/" + b.dataset.del + "/delete", {}, tok).then(loadMine).catch(function (x) { b.disabled = false; expired(x); $("mineErr").textContent = x.message; });
+  });
+
+  $("make").addEventListener("click", function () {
+    var b = $("make"); b.disabled = true; $("makeErr").textContent = ""; $("newKey").hidden = true;
+    api("POST", "/keys", { name: $("name").value.trim() }, tok).then(function (j) {
+      b.disabled = false; $("name").value = "";
+      $("newKeyText").textContent = j.key; $("newKey").hidden = false; $("rKey").value = j.key;
+      if (tok) loadMine();
+    }).catch(function (e) { b.disabled = false; expired(e); $("makeErr").textContent = e.message; });
+  });
+
+  $("copy").addEventListener("click", function () {
+    var t = $("newKeyText").textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy"; }, 1500); },
+      function () { var r = document.createRange(); r.selectNodeContents($("newKeyText")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+  });
+
+  $("redeem").addEventListener("click", function () {
+    var k = $("rKey").value.trim(), code = $("rCode").value.trim(), b = $("redeem");
+    $("rErr").className = "err"; $("rErr").textContent = "";
+    if (!/^hwl_/.test(k) || !code) { $("rErr").textContent = "Paste your key and the admin code."; return; }
+    b.disabled = true;
+    api("POST", "/v1/key/redeem", { code: code }, k).then(function () {
+      b.disabled = false; $("rCode").value = ""; $("rErr").className = "ok"; $("rErr").textContent = "Done: that key is now unlimited.";
+      if (tok) loadMine();
+    }).catch(function (e) { b.disabled = false; $("rErr").textContent = e.message; });
+  });
+
+  /* the real limits, from the API */
+  fetch("/api/").then(function (r) { return r.json(); }).then(function (j) {
+    if (j.limits) { $("nFree").textContent = Number(j.limits.free).toLocaleString("en-GB"); $("nUser").textContent = Number(j.limits.launchpad).toLocaleString("en-GB"); }
+  }).catch(function () {});
+
+  draw();
+})();
+</script>
+</body>
+</html>
