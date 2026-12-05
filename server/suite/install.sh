@@ -93,7 +93,7 @@ sed -i 's/host: "localhost"/host: "127.0.0.1"/g' $D/config/infra.js
 say "start CryptPad"
 docker rm -f cryptpad >/dev/null 2>&1 || true
 docker run -d --name cryptpad --hostname cryptpad --restart unless-stopped -p 127.0.0.1:3100:3000 \
-  --memory 2500m --cpus 1.5 --ulimit nofile=1000000:1000000 \
+  --memory 3g --cpus 2 --ulimit nofile=1000000:1000000 \
   -e CPAD_INSTALL_OFFICE=yes -e CRYPTPAD_SSO_CONFIG=/cryptpad/config/sso.js \
   -v $D/data/blob:/cryptpad/blob -v $D/data/block:/cryptpad/block -v $D/customize:/cryptpad/customize \
   -v $D/data/data:/cryptpad/data -v $D/data/files:/cryptpad/datastore -v $D/config:/cryptpad/config \
@@ -103,14 +103,20 @@ docker run -d --name cryptpad --hostname cryptpad --restart unless-stopped -p 12
 
 say "Caddy"
 cp $CF $CF.before-suite
-if ! grep -q '^suite.chausima.com' $CF; then
-  cat >> $CF <<'C'
+# compressed (the editors are tens of megabytes: this is most of the loading time); our block is rewritten each run
+python3 - "$CF" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+s = re.sub(r"\n*suite\.chausima\.com, suite-sandbox\.chausima\.com \{\n.*?\n\}\n", "\n", s, flags=re.S)
+s = s.rstrip("\n") + """
 
 suite.chausima.com, suite-sandbox.chausima.com {
+	encode zstd gzip
 	reverse_proxy 127.0.0.1:3100
 }
-C
-fi
+"""
+open(p, "w").write(s)
+PY
 if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
 else cp $CF.before-suite $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
 
