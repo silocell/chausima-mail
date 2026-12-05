@@ -106,6 +106,6 @@ echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://$HOST/ || echo
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
-    print(f"  {a['name']:9} browser: {'yes ' + a.get('version','') if a.get('web') else ('BROKEN (' + a['broken'][0] + ')' if a.get('broken') else 'no')}   as released, own icon: {'yes' if a.get('as_released') and not a.get('rebranded') else 'NO'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
+    print(f"  {a['name']:9} browser: {'yes ' + a.get('version','') if a.get('web') else ('BROKEN (' + a['broken'][0] + ')' if a.get('broken') else 'no')}   as released, own icon: {('yes' if a.get('as_released') and not a.get('rebranded') else 'NO') if a.get('web') else '-  '}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
 echo "Done. Open https://$HOST"
