@@ -19,6 +19,7 @@ install -m 644 "$HERE/site/index.html" $R/index.html
 mkdir -p $R/remix && install -m 644 "$HERE/site/remix/index.html" $R/remix/index.html
 install -m 755 "$HERE/fetch.py" /usr/local/lib/chausima-design/fetch.py
 install -m 644 "$HERE/brand.py" /usr/local/lib/chausima-design/brand.py
+install -m 755 "$HERE/packs.py" /usr/local/lib/chausima-design/packs.py
 rm -f /usr/local/lib/chausima-design/logo.py
 mkdir -p /usr/local/lib/chausima-design/logo
 install -m 644 "$HERE"/logo/*.png "$HERE"/logo/replace.json "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
@@ -26,6 +27,8 @@ install -m 644 "$HERE/logo/chausima.svg" $R/chausima.svg
 
 say "apps (first time: up to about 1 GB for all 17, several minutes)"
 python3 /usr/local/lib/chausima-design/fetch.py $R
+say "packs for the HWL Launcher (one zip per app; only changed apps are packed again)"
+python3 /usr/local/lib/chausima-design/packs.py $R || echo "packs: didn't finish (the website still works)"
 chmod -R a+rX $R
 if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -R -t httpd_sys_content_t $R 2>/dev/null || true; fi
 
@@ -37,6 +40,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/chausima-design/fetch.py /srv/chausima-design
+ExecStartPost=-/usr/bin/python3 /usr/local/lib/chausima-design/packs.py /srv/chausima-design
 ExecStartPost=/usr/bin/chmod -R a+rX /srv/chausima-design
 Nice=10
 U
@@ -75,6 +79,11 @@ site = """%s {
 \t\tX-Content-Type-Options nosniff
 \t\tReferrer-Policy strict-origin-when-cross-origin
 \t}
+\t# the HWL Launcher reads the app list and the packs list from its own window
+\t@launcher path /apps.json /packs/index.json
+\theader @launcher Access-Control-Allow-Origin *
+\t@packs path /packs/*.zip
+\theader @packs Cache-Control "public, max-age=3600"
 \t@fixed path_regexp ^/(index\\.html|apps\\.json|apps/[a-z]+/(index\\.html|app/parts\\.txt|app/[a-z]+-web\\.js)?)?$
 \theader @fixed Cache-Control no-cache
 \t@parts path_regexp ^/apps/[a-z]+/app/[^/]+\\.part-[a-z]+$
