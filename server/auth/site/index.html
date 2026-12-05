@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · HWL Systems</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%2317245c'/%3E%3Cpath d='M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#17245c;--text:#232838;--soft:#5f6680;--line:#dfe3ee;--blue:#1f4fd8;--bad:#b4341f;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1222;--card:#161d33;--ink:#e9ecf8;--text:#e3e6f0;--soft:#a2a9c2;--line:#2a3456;--blue:#6f93ff;--bad:#f08a75;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 var(--font)}
+[hidden]{display:none!important}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 16px}
+.card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:36px 34px 30px;box-shadow:0 10px 40px rgba(23,36,92,.08)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);letter-spacing:-.01em;margin-bottom:22px}
+.mark svg{width:34px;height:34px}
+h1{font-size:1.65rem;line-height:1.2;margin:0 0 6px;color:var(--ink);font-weight:700}
+.to{color:var(--soft);margin:0 0 24px}
+.to b{color:var(--text)}
+.btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font:600 1rem var(--font);cursor:pointer;text-decoration:none;margin:0 0 10px;padding:0 16px}
+.btn:hover{border-color:var(--soft)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.6;cursor:default}
+.or{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:.9rem;margin:16px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+label{display:block;font-weight:600;font-size:.92rem;margin:0 0 6px;color:var(--ink)}
+input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--card);color:var(--text);margin:0 0 14px}
+.err{color:var(--bad);font-weight:600;min-height:1.2em;margin:4px 0 0}
+.small{color:var(--soft);font-size:.88rem;margin:14px 0 0}
+.small a{color:var(--blue);font-weight:600}
+.which{display:flex;gap:6px;background:var(--bg);border-radius:12px;padding:4px;margin:0 0 16px}
+.which button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font:600 .9rem var(--font);color:var(--soft);cursor:pointer}
+.which button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+footer{margin-top:22px;color:var(--soft);font-size:.85rem;text-align:center}
+footer b{color:var(--ink)}
+@media (max-width:480px){.card{padding:28px 20px 24px;border-radius:20px}h1{font-size:1.45rem}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card" aria-labelledby="h">
+    <div class="mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#17245c"/><path d="M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      HWL Systems
+    </div>
+    <h1 id="h">Sign in</h1>
+    <p class="to" id="to">to continue</p>
+
+    <div id="choose">
+      <button class="btn" id="ms" type="button">
+        <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>
+        Continue with Microsoft
+      </button>
+      <button class="btn" id="gg" type="button">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </button>
+      <div class="or">or</div>
+      <div class="which" id="which" role="group" aria-label="Which account">
+        <button type="button" data-k="launchpad" aria-pressed="true">Launchpad account</button>
+        <button type="button" data-k="chausima" aria-pressed="false">Chausima account</button>
+      </div>
+      <form id="pwForm" novalidate>
+        <label for="user" id="userLabel">Email</label>
+        <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email">
+        <label for="pass">Password</label>
+        <input id="pass" type="password" autocomplete="current-password">
+        <button class="btn primary" id="go" type="submit">Sign in</button>
+        <p class="err" id="err" role="alert"></p>
+      </form>
+      <p class="small" id="links"></p>
+    </div>
+    <p class="err" id="busy" hidden></p>
+  </section>
+  <footer><b>Developed by Chausima, HWL Systems</b><br>One sign-in for the Homework Launchpad and Chausima apps.</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js"></script>
+<script>
+/* HWL Systems sign-in (auth.chausima.com): one sign-in page for every app made by HWL Systems.
+   ?next=<address>  a Launchpad or Chausima app that uses Launchpad accounts: sign in here (Microsoft, Google, or email
+                    and password), then go back there already signed in. Only civilinitiatives.org and chausima.com
+                    addresses are allowed as next.
+   ?sso=<request>   "Sign in with Chausima" (Chausima ID) for Chausima tools like the Suite: sign in with Microsoft or
+                    Google (your Launchpad account, linked to a Chausima account) or a Chausima username and password,
+                    then continue to the app. */
+(function () {
+  "use strict";
+  var API = "https://auth.chausima.com";
+  var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkyODMyMjkwLCJleHAiOjIxMDgxOTIyOTB9.7gFhQa5RBwVtiOPLO7Qf2-aVEbkd5xgpLiN1J06Gybo";
+  var ID = API + "/chausima-id";
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var sso = q.get("sso");
+  var NAMES = { "civilinitiatives.org": "the Homework Launchpad", "ai.civilinitiatives.org": "Launchpad AI", "learn.civilinitiatives.org": "HWL Learning",
+    "shop.civilinitiatives.org": "the Launchpad Shop", "design.civilinitiatives.org": "Launchpad Design", "send.civilinitiatives.org": "Launchpad Send",
+    "whiteboard.civilinitiatives.org": "Launchpad Board", "design.chausima.com": "Chausima Design", "chausima.com": "Chausima" };
+
+  function safeNext(u) {
+    try {
+      var x = new URL(u);
+      if (x.protocol !== "https:" || x.username || x.password) return null;
+      if (!/(^|\.)(civilinitiatives\.org|chausima\.com)$/i.test(x.hostname) || /^auth\./i.test(x.hostname)) return null;
+      x.hash = "";
+      return x.toString();
+    } catch (e) { return null; }
+  }
+  var next = safeNext(q.get("next") || "") || (sso ? null : "https://civilinitiatives.org/");
+  var app = "your apps";
+  if (sso) { try { app = JSON.parse(atob(sso.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).app || "the app"; } catch (e) { app = "the app"; } }
+  else if (q.get("next")) { try { var h = new URL(next).hostname.replace(/^www\./, ""); app = NAMES[h] || h; } catch (e) {} }
+  $("to").innerHTML = "to continue to <b></b>"; $("to").querySelector("b").textContent = app;
+
+  var sb = null;
+  try { sb = window.supabase.createClient(API, ANON, { auth: { flowType: "implicit", persistSession: true, autoRefreshToken: false, detectSessionInUrl: true, storageKey: "hwl-signin" } }); } catch (e) {}
+
+  /* which kind of password account */
+  var kind = sso ? "chausima" : "launchpad";
+  function setKind(k) {
+    kind = k;
+    document.querySelectorAll("#which button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === k)); });
+    $("userLabel").textContent = k === "chausima" ? "Chausima username" : "Email";
+    $("user").setAttribute("inputmode", k === "chausima" ? "text" : "email");
+    $("user").placeholder = k === "chausima" ? "yourname" : "you@school.uk";
+    $("err").textContent = "";
+    var l = $("links"); l.textContent = "";
+    if (k === "chausima") {
+      var a = document.createElement("a"); a.href = "https://chausima.com/account/" + (sso ? "?sso=" + encodeURIComponent(sso) : ""); a.textContent = "Create a Chausima account";
+      l.appendChild(document.createTextNode("No Chausima account? ")); l.appendChild(a);
+    } else {
+      l.textContent = "At school? Use Continue with Microsoft. Forgot your password? Sign in on the Homework Launchpad to reset it.";
+    }
+  }
+  $("which").addEventListener("click", function (e) { var b = e.target.closest("button[data-k]"); if (b) setKind(b.dataset.k); });
+  setKind(kind);
+
+  function busy(t) { $("busy").hidden = !t; $("busy").textContent = t || ""; $("choose").hidden = !!t; }
+  function fail(t) { busy(""); $("err").textContent = t; }
+
+  /* Chausima ID: an approved sign-in goes back to the app */
+  function idCall(path, body, tok) {
+    var h = { "content-type": "application/json" }; if (tok) h.Authorization = "Chausima " + tok;
+    return fetch(ID + path, { method: "POST", headers: h, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .catch(function () { return { ok: false, reason: "Can't reach the sign-in service. Check your connection." }; });
+  }
+  function approve(tok) {
+    try { localStorage.setItem("chz.session", tok); } catch (e) {}
+    return idCall("/approve", { req: sso }, tok).then(function (j) {
+      if (j.ok && j.redirect) { busy("Signing you in to " + app + "…"); location.replace(j.redirect); }
+      else fail(j.reason || "That sign-in link has expired. Go back to the app and try again.");
+    });
+  }
+
+  /* a Launchpad sign-in goes back to the app it came from, signed in there */
+  function handBack(s) {
+    var h = new URLSearchParams({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: String(s.expires_in || 3600),
+      expires_at: String(s.expires_at || Math.floor(Date.now() / 1000) + 3600), token_type: "bearer", type: "signin" });
+    sb && sb.auth.signOut({ scope: "local" }).catch(function () {});
+    busy("Signing you in to " + app + "…");
+    location.replace(next + "#" + h.toString());
+  }
+
+  /* Microsoft / Google */
+  function oauth(provider) {
+    if (!sb) return fail("Can't reach the sign-in service. Check your connection.");
+    $("err").textContent = "";
+    var back = sso ? location.origin + "/?sso=" + encodeURIComponent(sso) : next;
+    var opts = { redirectTo: back }; if (provider === "azure") opts.scopes = "email";
+    busy("Opening " + (provider === "azure" ? "Microsoft" : "Google") + "…");
+    sb.auth.signInWithOAuth({ provider: provider, options: opts }).then(function (r) {
+      if (r && r.error) fail(/not enabled|unsupported provider/i.test(r.error.message) ? "That sign-in isn't switched on yet." : r.error.message);
+    }).catch(function () { fail("Couldn't start that sign-in."); });
+  }
+  $("ms").addEventListener("click", function () { oauth("azure"); });
+  $("gg").addEventListener("click", function () { oauth("google"); });
+
+  /* email / username and password */
+  $("pwForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var u = $("user").value.trim(), p = $("pass").value;
+    if (!u || !p) return fail("Type your " + (kind === "chausima" ? "username" : "email") + " and password.");
+    $("go").disabled = true; $("err").textContent = "";
+    if (kind === "chausima") {
+      idCall("/login", { username: u, password: p }).then(function (j) {
+        $("go").disabled = false;
+        if (!j.ok) return fail(j.reason || "That username and password don't match.");
+        $("pass").value = "";
+        if (sso) return approve(j.token);
+        try { localStorage.setItem("chz.session", j.token); } catch (e2) {}
+        location.replace("https://chausima.com/account/");
+      });
+    } else {
+      if (!sb) { $("go").disabled = false; return fail("Can't reach the sign-in service. Check your connection."); }
+      sb.auth.signInWithPassword({ email: u, password: p }).then(function (r) {
+        $("go").disabled = false;
+        if (r.error || !r.data || !r.data.session) return fail(r.error && /invalid/i.test(r.error.message) ? "That email and password don't match." : (r.error ? r.error.message : "Couldn't sign in."));
+        $("pass").value = "";
+        if (sso) return idCall("/launchpad", { token: r.data.session.access_token }).then(function (j) {
+          sb.auth.signOut({ scope: "local" }).catch(function () {});
+          return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that Launchpad account here.");
+        });
+        handBack(r.data.session);
+      });
+    }
+  });
+
+  /* coming back from Microsoft or Google (Chausima tools): link to a Chausima account, then continue */
+  if (sso && sb && /access_token=|error=/.test(location.hash)) {
+    busy("Finishing signing in…");
+    var err = new URLSearchParams(location.hash.slice(1)).get("error_description");
+    if (err) { if (history.replaceState) history.replaceState(null, "", location.pathname + location.search); fail(err); return; }
+    sb.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+      if (!s) return fail("That sign-in didn't come through. Try again.");
+      return idCall("/launchpad", { token: s.access_token }).then(function (j) {
+        sb.auth.signOut({ scope: "local" }).catch(function () {});
+        return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that account here.");
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

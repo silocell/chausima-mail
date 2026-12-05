@@ -15,7 +15,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { usernameProblem, nameProblem } from "./names.ts";
 
 const ISSUER = Deno.env.get("CHZ_ISSUER") || "https://hehs-live.duckdns.org/chausima-id";
-const ACCOUNT_PAGE = "https://chausima.com/account/";
+const ACCOUNT_PAGE = Deno.env.get("CHZ_SIGNIN_PAGE") || "https://auth.chausima.com/";   // the HWL Systems sign-in page
 const DOMAIN = "chausima.com";
 const SESSION_DAYS = 30;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
