@@ -2,8 +2,8 @@
 # Chausima Design at https://design.chausima.com
 #   Free design apps (ArtCraft's Crafting Apps: MIT or Apache-2.0) that run in the browser, plus
 #   desktop downloads. Plain files only: no database, no accounts, nothing runs on the server.
-#   The apps are served exactly as released, with their own icons. Chausima Design's own page carries the
-#   Chausima Design logo; ArtCraft is credited in plain text.
+#   Each app keeps its own icon; the ArtCraft name, mark and links inside it become Chausima Design's (brand.py).
+#   Licence files stay in each app's folder.
 # Needs DNS at GoDaddy:  A  design  140.238.91.12
 # Safe to re-run. Checks for new app versions every night at 05:10. Never touches the firewall.
 #   Run:  sudo bash install.sh
@@ -17,7 +17,8 @@ say "files"
 mkdir -p $R/apps /usr/local/lib/chausima-design
 install -m 644 "$HERE/site/index.html" $R/index.html
 install -m 755 "$HERE/fetch.py" /usr/local/lib/chausima-design/fetch.py
-install -m 644 "$HERE/logo.py" /usr/local/lib/chausima-design/logo.py
+install -m 644 "$HERE/brand.py" /usr/local/lib/chausima-design/brand.py
+rm -f /usr/local/lib/chausima-design/logo.py
 mkdir -p /usr/local/lib/chausima-design/logo
 install -m 644 "$HERE"/logo/*.png "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
 install -m 644 "$HERE/logo/chausima.svg" $R/chausima.svg
@@ -106,6 +107,6 @@ echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://$HOST/ || echo
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
-    print(f"  {a['name']:9} browser: {'yes ' + a.get('version','') if a.get('web') else ('BROKEN (' + a['broken'][0] + ')' if a.get('broken') else 'no')}   as released, own icon: {('yes' if a.get('as_released') and not a.get('rebranded') else 'NO') if a.get('web') else '-  '}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
+    print(f"  {a['name']:9} browser: {'yes ' + a.get('version','') if a.get('web') else ('BROKEN (' + a['broken'][0] + ')' if a.get('broken') else 'no')}   Chausima name in: {(('yes' if not a.get('leftovers') else 'LEFT: ' + ', '.join(a['leftovers'])) if a.get('brand') else 'NO') if a.get('web') else '-  '}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
 echo "Done. Open https://$HOST"

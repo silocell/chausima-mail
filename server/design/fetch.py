@@ -5,15 +5,14 @@ and note their desktop downloads.
   python3 fetch.py ROOT            download/refresh into ROOT/apps/<id>/ and write ROOT/apps.json
   GITHUB_API=... python3 fetch.py   (tests point this at a fake server)
 
-The apps are served exactly as released, with their own icons (each app's icon is MIT/Apache artwork, not
-an ArtCraft trademark). The ArtCraft name/logo (the brand-licensed marks) isn't built into the browser apps;
-on Chausima Design's own pages the Chausima Design logo is used, and ArtCraft is credited in plain text
-("made by the ArtCraft team"), as its brand licence allows.
+The ArtCraft name, mark and links inside each app are replaced with Chausima Design's (brand.py): the
+ArtCraft brand licence requires that of a modified version. Each app keeps its own icon (MIT/Apache artwork),
+and each app's licence and notice files are kept in its folder, as MIT and Apache-2.0 require.
 An app whose version hasn't changed isn't downloaded again. A failed download keeps the old copy.
 """
 import io, json, os, re, shutil, sys, urllib.request, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import logo
+import brand
 
 API = os.environ.get("GITHUB_API", "https://api.github.com").rstrip("/")
 RAW = os.environ.get("GITHUB_RAW", "https://raw.githubusercontent.com").rstrip("/")
@@ -143,6 +142,19 @@ def fix_app(site):
     return problems
 
 
+def brand_pictures(repo, tag):
+    """ArtCraft's mark and logo pictures at this version (to find copies built into the app)."""
+    out = []
+    for f in ("artcraft-mark.png", "artcraft-mark-black.png", "artcraft-logo.png", "artcraft-logo-white.png"):
+        try:
+            b = get(f"{RAW}/{OWNER}/{repo}/{tag}/docs/brand/{f}", timeout=60)
+            if b[:8] == b"\x89PNG\r\n\x1a\n":
+                out.append(b)
+        except Exception:
+            pass
+    return out
+
+
 def app_icons(repo, tag):
     """The app's own icon PNGs at this version, from its source code: {path: bytes}."""
     tree = json.loads(get(f"{API}/repos/{OWNER}/{repo}/git/trees/{tag}?recursive=1"))
@@ -171,6 +183,18 @@ def app_icon(repo, tag, stem=None):
     return None
 
 
+def keep_or_remove(prev, folder, entry, name):
+    """A new copy couldn't be installed: keep the old one only if it already has the Chausima Design name
+    (under the current rules); an older copy that still shows ArtCraft's marks is taken down."""
+    if prev.get("web") and prev.get("brand") == brand.VERSION and os.path.isfile(os.path.join(folder, "index.html")):
+        entry.update(web=prev["web"], version=prev.get("version"), test_release=prev.get("test_release"), licences=prev.get("licences", []),
+                     brand=prev.get("brand"), rebranded=prev.get("rebranded", 0), leftovers=prev.get("leftovers", []))
+        print(f"  {name}: keeping {prev.get('version')}")
+    elif os.path.isdir(folder):
+        shutil.rmtree(folder, ignore_errors=True)
+        print(f"  {name}: old copy taken down (it still had ArtCraft's name in it)")
+
+
 def main(root):
     os.makedirs(os.path.join(root, "apps"), exist_ok=True)
     old = {}
@@ -186,8 +210,12 @@ def main(root):
         try:
             rels = json.loads(get(f"{API}/repos/{OWNER}/{repo}/releases?per_page=20"))
         except Exception as e:
-            print(f"  {name}: couldn't check for updates ({e}); keeping what's there")
+            print(f"  {name}: couldn't check for updates ({e})")
             if prev:
+                if prev.get("web") and prev.get("brand") != brand.VERSION:
+                    prev = {k: v for k, v in prev.items() if k != "web"}
+                    shutil.rmtree(os.path.join(root, "apps", aid), ignore_errors=True)
+                    print(f"  {name}: old copy taken down (it still had ArtCraft's name in it); run the installer again later")
                 result.append(prev)
             continue
         web = pick(rels, web_zip)
@@ -198,8 +226,8 @@ def main(root):
         if web:
             entry["version"] = web["tag_name"]
             entry["test_release"] = bool(web.get("prerelease"))
-            # (copies changed by the old logo swap - rebranded > 0 - are downloaded again, clean)
-            if prev.get("version") == web["tag_name"] and prev.get("rebranded", 0) == 0 and prev.get("as_released") and os.path.isfile(os.path.join(folder, "index.html")):
+            # (a copy made under older brand rules is downloaded again and rebranded afresh)
+            if prev.get("version") == web["tag_name"] and prev.get("brand") == brand.VERSION and os.path.isfile(os.path.join(folder, "index.html")):
                 print(f"  {name}: {web['tag_name']} (already up to date)")
                 bad = fix_app(folder)
                 if bad:
@@ -208,7 +236,7 @@ def main(root):
                 else:
                     entry["web"] = f"/apps/{aid}/"
                 entry["licences"] = prev.get("licences", [])
-                entry["rebranded"] = 0; entry["as_released"] = True
+                entry.update(brand=brand.VERSION, rebranded=prev.get("rebranded", 0), leftovers=brand.leftovers(folder))
             else:
                 a = web_zip(web)
                 tmp = folder + ".new"
@@ -217,6 +245,14 @@ def main(root):
                 try:
                     site = safe_extract(get(a["browser_download_url"], timeout=600), tmp)
                     bad = fix_app(site)
+                    if not bad:
+                        n, note = brand.rebrand(site, brand_pictures(repo, web["tag_name"]))
+                        if n == 0 and note != "ok":
+                            bad = [f"couldn't put the Chausima Design name in ({note})"]
+                        else:
+                            entry.update(brand=brand.VERSION, rebranded=n, leftovers=brand.leftovers(site))
+                            if note != "ok":
+                                print(f"    note: {note}")
                     entry["licences"] = []
                     for f in ("LICENSE-MIT", "LICENSE-APACHE", "LICENSE", "NOTICE"):
                         try:
@@ -225,25 +261,24 @@ def main(root):
                             entry["licences"].append("_" + f + ".txt")
                         except Exception:
                             pass
-                    entry["rebranded"] = 0; entry["as_released"] = True   # own icons, nothing changed
-                    shutil.rmtree(folder + ".old", ignore_errors=True)
-                    if os.path.exists(folder):
-                        os.rename(folder, folder + ".old")
-                    shutil.move(site, folder)
-                    shutil.rmtree(tmp, ignore_errors=True)
-                    shutil.rmtree(folder + ".old", ignore_errors=True)
                     if bad:
+                        shutil.rmtree(tmp, ignore_errors=True)
                         entry["broken"] = bad[:5]
-                        print(f"  {name}: {web['tag_name']} downloaded, but won't start in the browser ({'; '.join(bad[:3])})")
+                        print(f"  {name}: {web['tag_name']} downloaded, but can't be offered in the browser ({'; '.join(bad[:3])})")
+                        keep_or_remove(prev, folder, entry, name)
                     else:
+                        shutil.rmtree(folder + ".old", ignore_errors=True)
+                        if os.path.exists(folder):
+                            os.rename(folder, folder + ".old")
+                        shutil.move(site, folder)
+                        shutil.rmtree(tmp, ignore_errors=True)
+                        shutil.rmtree(folder + ".old", ignore_errors=True)
                         entry["web"] = f"/apps/{aid}/"
-                        print(f"  {name}: {web['tag_name']} installed")
+                        print(f"  {name}: {web['tag_name']} installed, {entry.get('rebranded', 0)} ArtCraft names and marks replaced")
                 except Exception as e:
                     shutil.rmtree(tmp, ignore_errors=True)
-                    print(f"  {name}: download failed ({e}); keeping what's there")
-                    if prev.get("web"):
-                        entry.update(web=prev["web"], version=prev.get("version"), test_release=prev.get("test_release"), licences=prev.get("licences", []),
-                                     rebranded=prev.get("rebranded", 0), as_released=prev.get("as_released", False))
+                    print(f"  {name}: download failed ({e})")
+                    keep_or_remove(prev, folder, entry, name)
         else:
             print(f"  {name}: no browser version yet")
         # the app's own icon for its card on the page (kept until a new version brings a new one)
