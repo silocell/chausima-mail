@@ -165,6 +165,29 @@ def set_favicon(site, href):
     return True
 
 
+BACK = ('<a id="chz-back" href="/" title="Back to Chausima Design" aria-label="Back to Chausima Design" '
+        'style="position:fixed;left:10px;bottom:10px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;'
+        'height:32px;padding:0 12px 0 10px;border-radius:999px;background:rgba(23,36,92,.88);color:#fff;'
+        'font:700 13px/1 system-ui,-apple-system,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35);'
+        'opacity:.55;transition:opacity .15s" onmouseenter="this.style.opacity=1" onmouseleave="this.style.opacity=.55" '
+        'onfocus="this.style.opacity=1" onblur="this.style.opacity=.55">'
+        '<span aria-hidden="true" style="font-size:16px;line-height:1">&#8592;</span>Apps</a>')
+
+
+def add_back(site):
+    """A small button in the corner of every app, back to Chausima Design's list of apps."""
+    idx = os.path.join(site, "index.html")
+    try:
+        html = open(idx, encoding="utf-8").read()
+    except OSError:
+        return False
+    t = re.sub(r'\s*<a id="chz-back"[^>]*>.*?</a>', "", html, flags=re.S)
+    t = re.sub(r"</body>", BACK + "\n</body>", t, count=1, flags=re.I) if re.search(r"</body>", t, re.I) else t + BACK
+    if t != html:
+        open(idx, "w", encoding="utf-8").write(t)
+    return True
+
+
 def rebrand(site, brand_pngs=()):
     """site: the unpacked app folder (index.html, and app/parts.txt + app/*.part-* or plain *.wasm files).
     Returns (number of replacements, note). Anything unexpected leaves the WebAssembly as it was and says why

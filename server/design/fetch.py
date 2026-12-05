@@ -362,6 +362,9 @@ def main(root):
             entry["web"] = "/remix/"; entry.pop("broken", None)
         if entry.get("web") or entry.get("downloads"):
             result.append(entry)
+    for e in result:             # a way back to the list from inside every app
+        if e.get("web", "").startswith("/apps/") or os.path.isfile(os.path.join(root, "apps", e.get("id", ""), "index.html")):
+            brand.add_back(os.path.join(root, "apps", e["id"]))
     for e in result:             # Remix opens the full version on the server, whichever way its entry was made
         if e.get("id") == "remix":
             e["web"] = "/remix/"; e.pop("broken", None)

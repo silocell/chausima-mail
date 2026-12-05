@@ -2,6 +2,8 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<script>/* Remix knows who's signed in from the Launchpad's cookie, which only civilinitiatives.org addresses can read */
+if (/(^|\.)chausima\.com$/i.test(location.hostname)) location.replace("https://design.civilinitiatives.org/remix/" + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Remix · Chausima Design</title>
 <meta name="description" content="Rebuild a website your way, make an app or game from an idea, or see how a file works. Uses Launchpad AI.">
@@ -90,7 +92,7 @@ h2.sec{font:700 1.4rem/1.2 var(--display);color:var(--ink);margin:38px 0 12px}
     Chausima Design
   </a>
   <span class="sp"></span>
-  <a class="back" href="/">All apps</a>
+  <a class="back" href="/">&#8592; All apps</a>
 </header>
 
 <main>

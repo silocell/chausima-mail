@@ -56,7 +56,7 @@ echo "timer on"
 
 say "Caddy"
 # Which address serves it: DESIGN_HOST=design.civilinitiatives.org (for now) or design.chausima.com (default).
-# With design.chausima.com, design.civilinitiatives.org becomes a redirect to it. Our blocks sit between
+# With design.chausima.com, design.civilinitiatives.org keeps serving the same site (Remix needs it). Our blocks sit between
 # "# chausima-design begin/end" markers and are rewritten on every run, so switching is just a re-run.
 HOST=${DESIGN_HOST:-design.chausima.com}
 case "$HOST" in design.chausima.com|design.civilinitiatives.org) ;; *) echo "DESIGN_HOST must be design.chausima.com or design.civilinitiatives.org"; exit 1;; esac
@@ -109,16 +109,12 @@ site = """%s {
 \tencode zstd gzip
 \tfile_server
 }
-""" % host
-if host == "design.chausima.com":
-    site += """
-design.civilinitiatives.org {
-\tredir https://design.chausima.com{uri} permanent
-}
-"""
+""" % (host + ", design.civilinitiatives.org" if host == "design.chausima.com" else host)
+# Both addresses serve the same site (no redirect yet): Remix knows who's signed in from the Launchpad's
+# cookie, which only civilinitiatives.org addresses can read, so it stays reachable there.
 s = s.rstrip("\n") + "\n\n# chausima-design begin\n" + site + "# chausima-design end\n"
 open(cf, "w").write(s)
-print("Caddy: Chausima Design on " + host + (" (design.civilinitiatives.org redirects to it)" if host == "design.chausima.com" else ""))
+print("Caddy: Chausima Design on " + host + (" and design.civilinitiatives.org" if host == "design.chausima.com" else ""))
 P
 if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
 else cp $CF.before-design $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
@@ -126,7 +122,7 @@ else cp $CF.before-design $CF; systemctl reload caddy; echo "Caddy: didn't valid
 say "check"
 sleep 6
 echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://$HOST/ || echo 'not yet (DNS or certificate still coming)')"
-[ "$HOST" = design.chausima.com ] && echo "design.civilinitiatives.org -> $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://design.civilinitiatives.org/ || echo 'not yet')"
+[ "$HOST" = design.chausima.com ] && echo "design.civilinitiatives.org: $(curl -s -o /dev/null -w '%{http_code}' https://design.civilinitiatives.org/ || echo 'not yet')"
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
