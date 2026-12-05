@@ -69,7 +69,7 @@ footer b{color:var(--ink)}
     <p class="soft">Use HWL Systems services from your own code, apps and websites with one key.</p>
     <div class="tiers">
       <div class="tier"><b>Free key</b><span class="n" id="nFree">1,000</span> <small>calls a day</small><br><small>No sign-in. The safety check only.</small></div>
-      <div class="tier"><b>Launchpad key</b><span class="n" id="nUser">25,000</span> <small>calls a day</small><br><small>Signed in. Every service, including Launchpad AI and Remix.</small></div>
+      <div class="tier"><b>Launchpad key</b><span class="n" id="nUser">25,000</span> <small>calls a day</small><br><small>Signed in. Every service: Launchpad AI, Search, Web and Remix.</small></div>
       <div class="tier"><b>Priority</b><span class="n" id="nPri">100,000</span> <small>calls a day</small><br><small>Launchpad keys of helpers and Verified pupils.</small></div>
       <div class="tier"><b>Unlimited</b><span class="n">∞</span><br><small>Admins' keys, or any key with an admin code from HWL Systems.</small></div>
     </div>
@@ -113,6 +113,8 @@ footer b{color:var(--ink)}
       <tbody>
         <tr><td><b>Safety check</b><br><small>Is a web address OK for school?</small></td><td><code>POST /api/v1/linkcheck</code><br><small>{"url": "https://…"}</small></td><td>All</td></tr>
         <tr><td><b>Launchpad AI</b><br><small>The Launchpad's AI, with its safety check. Chats show in your Launchpad AI.</small></td><td><code>POST /api/v1/ai/chat</code><br><small>{"message": "…", "thread"?: "…"}</small></td><td>Launchpad</td></tr>
+        <tr><td><b>HWL Search</b><br><small>Search our own index of school-friendly websites.</small></td><td><code>GET /api/v1/search?q=volcanoes</code><br><small>&amp;n=1-20 results, &amp;start=0 for the next page</small></td><td>Launchpad</td></tr>
+        <tr><td><b>Web</b><br><small>Read a web page: its title and text. Checked by the safety check first.</small></td><td><code>POST /api/v1/web</code><br><small>{"url": "https://…"}</small></td><td>Launchpad</td></tr>
         <tr><td><b>Remix</b><br><small>Build a website from an idea or a web address.</small></td><td><code>POST /api/v1/remix/start</code><br><small>{"mode": "make" or "site", "request": "…", "url"?: "…"}</small><br><code>GET /api/v1/remix/job/&lt;id&gt;</code></td><td>Launchpad</td></tr>
         <tr><td><b>Your key</b><br><small>Calls used today and what it can do.</small></td><td><code>GET /api/v1/me</code></td><td>All</td></tr>
       </tbody>

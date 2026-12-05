@@ -13,19 +13,26 @@ Services
   remix       Remix (build a site from an      Launchpad keys only. Through the Remix service as the key's owner, so
               idea or a web address)           its own goes-per-day, safeguard and link check still apply.
   linkcheck   HWL Browser safety check         Every key. Is this web address OK for school?
+  search      HWL Search                       Launchpad keys only. Our own search index (YaCy), read-only searches of
+                                               the local index; never its admin side. YaCy stays private and controlled.
+  web         Read a web page                  Launchpad keys only. The page's title and text. Only ordinary public
+                                               websites (no IP addresses, private addresses, odd ports or our own
+                                               servers), the HWL Browser safety check must say OK first, 2 MB, 12 s.
 
 Listens on 127.0.0.1:8741. Caddy sends https://auth.chausima.com/api/* here. /internal/* is only for the HWL Admin
 agent on this computer (Caddy never sends it here, and it also needs the admin secret).
 
 Keys are shown once and kept only as a SHA-256 hash. The service never sees anyone's password.
 """
-import base64, hashlib, hmac, http.client, http.server, json, os, re, secrets, sqlite3, threading, time
-import urllib.error, urllib.parse, urllib.request
+import base64, hashlib, hmac, html, http.client, http.server, ipaddress, json, os, re, secrets, socket, sqlite3, ssl
+import threading, time, urllib.error, urllib.parse, urllib.request
 
 PORT = int(os.environ.get("HWLAPI_PORT", "8741"))
 DB = os.environ.get("HWLAPI_DB", "/var/lib/hwl-api/api.db")
 GATEWAY = os.environ.get("HWLAPI_SUPABASE", "http://127.0.0.1:8000")
 REMIX = os.environ.get("HWLAPI_REMIX", "http://127.0.0.1:8721")
+YACY = os.environ.get("HWLAPI_YACY", "http://127.0.0.1:8090")
+WEB_TEST = os.environ.get("HWLAPI_WEB_TEST") == "1"     # tests only: allows 127.0.0.1 pages
 ANON = os.environ.get("ANON_KEY", "")
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
 ADMIN_SECRET = os.environ.get("HWLAPI_ADMIN_SECRET", "")
@@ -42,7 +49,12 @@ SERVICES = {
     "ai.chat":   {"name": "Launchpad AI", "signed_in": True, "path": "POST /api/v1/ai/chat"},
     "remix":     {"name": "Remix", "signed_in": True, "path": "POST /api/v1/remix/start, GET /api/v1/remix/job/<id>, GET /api/v1/remix/me"},
     "linkcheck": {"name": "HWL Browser safety check", "signed_in": False, "path": "POST /api/v1/linkcheck"},
+    "search":    {"name": "HWL Search", "signed_in": True, "path": "GET /api/v1/search?q=<words>&n=<1-20>&start=<0+>"},
+    "web":       {"name": "Read a web page", "signed_in": True, "path": "POST /api/v1/web"},
 }
+OUR_IPS = {ip for ip in os.environ.get("HWLAPI_OWN_IPS", "140.238.91.12").split(",") if ip}
+LOCAL_NAMES = re.compile(r"(^|\.)(localhost|local|internal|lan|home|corp|intranet|arpa|test|invalid)$|(^|\.)duckdns\.org$|(^|\.)oraclecloud\.com$|(^|\.)civilinitiatives\.org$|(^|\.)chausima\.com$|metadata", re.I)
+WEB_MAX = 2 * 1024 * 1024
 
 lock = threading.RLock()
 minute = {}   # key id -> [window start, count]
@@ -357,6 +369,162 @@ def linkcheck(k, body):
     return {"ok": bool(j.get("ok")), "reason": j.get("reason")}
 
 
+def search(q, n, start):
+    q = re.sub(r"[\x00-\x1f]", " ", str(q or "")).strip()[:200]
+    if not q:
+        raise Refused("Send ?q=<words to search for>.")
+    try:
+        n = max(1, min(20, int(n or 10))); start = max(0, min(500, int(start or 0)))
+    except ValueError:
+        raise Refused("n and start must be numbers.")
+    url = YACY + "/yacysearch.json?" + urllib.parse.urlencode({"query": q, "resource": "local", "maximumRecords": n, "startRecord": start, "contentdom": "text"})
+    try:
+        with urllib.request.urlopen(url, timeout=15) as r:
+            j = json.load(r)
+    except Exception:
+        raise Refused("HWL Search isn't answering right now. Try again in a minute.", 503)
+    ch = ((j.get("channels") or [{}])[0]) or {}
+    clean = lambda t: html.unescape(re.sub(r"<[^>]+>", "", str(t or ""))).strip()
+    items = [{"title": clean(i.get("title")), "url": i.get("link"), "snippet": clean(i.get("description"))[:400]}
+             for i in (ch.get("items") or []) if str(i.get("link", "")).startswith(("http://", "https://"))]
+    try:
+        total = int(ch.get("totalResults") or 0)
+    except ValueError:
+        total = len(items)
+    return {"query": q, "total": total, "start": start, "results": items}
+
+
+def _public(host, port):
+    """Every address the name points to must be an ordinary public one (not ours, not private)."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise Refused("That website can't be found.", 400)
+    ips = sorted({i[4][0] for i in infos})
+    for ip in ips:
+        a = ipaddress.ip_address(ip)
+        if WEB_TEST and a.is_loopback:
+            continue
+        if not a.is_global or ip in OUR_IPS or a.is_multicast:
+            raise Refused("That address can't be read from here.", 403)
+    return ips[0]
+
+
+def _safe_url(u):
+    try:
+        x = urllib.parse.urlsplit(str(u or "").strip())
+    except ValueError:
+        x = None
+    if not x or x.scheme not in ("http", "https") or not x.hostname or x.username or x.password:
+        raise Refused("Send a normal web address starting with https://.")
+    host = x.hostname.lower().rstrip(".")
+    port = x.port or (443 if x.scheme == "https" else 80)
+    if not WEB_TEST and (port not in (80, 443) or LOCAL_NAMES.search(host)):
+        raise Refused("That address can't be read from here.", 403)
+    try:
+        ipaddress.ip_address(host)
+        if not WEB_TEST:
+            raise Refused("Use the website's name, not an IP address.", 403)
+    except ValueError:
+        pass
+    return x, host, port
+
+
+class _Text(__import__("html.parser").parser.HTMLParser):
+    SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "head"}
+    BLOCK = {"p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article", "header", "footer", "pre", "blockquote"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip, self.title, self.in_title, self.desc = [], 0, "", False, ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "title":
+            self.in_title = True
+        elif tag == "meta":
+            a = dict(attrs)
+            if (a.get("name") or "").lower() == "description" and not self.desc:
+                self.desc = (a.get("content") or "").strip()[:400]
+        if tag in self.SKIP and tag != "head":
+            self.skip += 1
+        if tag in self.BLOCK:
+            self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        if tag in self.SKIP and tag != "head" and self.skip:
+            self.skip -= 1
+        if tag in self.BLOCK:
+            self.out.append("\n")
+
+    def handle_data(self, d):
+        if self.in_title:
+            self.title += d
+        elif not self.skip:
+            self.out.append(d)
+
+
+def web(k, body):
+    url = str(body.get("url") or "").strip()[:2000]
+    _safe_url(url)                      # refuse odd addresses before using up a safety check
+    linkcheck_ok = linkcheck(k, {"url": url}) if not WEB_TEST else {"ok": True}
+    if not linkcheck_ok.get("ok"):
+        raise Refused(linkcheck_ok.get("reason") or "That website can't be used here.", 403)
+    for hop in range(4):
+        x, host, port = _safe_url(url)
+        ip = _public(host, port)
+        path = (x.path or "/") + ("?" + x.query if x.query else "")
+        # connect to the address that was checked, and (https) check the certificate for the website's name
+        try:
+            sock = socket.create_connection((ip, port), timeout=12)
+            if x.scheme == "https":
+                sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+        except (OSError, ssl.SSLError):
+            raise Refused("Couldn't connect to that website.", 502)
+        conn = http.client.HTTPConnection(host, port, timeout=12)
+        conn.sock = sock
+        try:
+            conn.request("GET", path, headers={"Host": host if port in (80, 443) else "%s:%d" % (host, port), "User-Agent": "HWL-Systems-API/1 (+https://auth.chausima.com/apikeys/)",
+                                               "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1", "Accept-Language": "en-GB,en;q=0.8"})
+            r = conn.getresponse()
+            if r.status in (301, 302, 303, 307, 308) and r.getheader("location"):
+                url = urllib.parse.urljoin(url, r.getheader("location"))
+                if not WEB_TEST:
+                    v = linkcheck(k, {"url": url})
+                    if not v.get("ok"):
+                        raise Refused(v.get("reason") or "That website leads somewhere that can't be used here.", 403)
+                continue
+            ct = (r.getheader("content-type") or "").lower()
+            if r.status >= 400:
+                raise Refused("The website answered %d." % r.status, 502)
+            if not ("html" in ct or ct.startswith("text/")):
+                raise Refused("That address isn't a web page (it's %s)." % (ct.split(";")[0] or "something else"), 415)
+            raw = r.read(WEB_MAX + 1)[:WEB_MAX]
+        except (OSError, http.client.HTTPException, ssl.SSLError):
+            raise Refused("Couldn't read that website.", 502)
+        finally:
+            conn.close()
+        cs = re.search(r"charset=([\w-]+)", ct)
+        try:
+            text = raw.decode(cs.group(1) if cs else "utf-8", "replace")
+        except LookupError:
+            text = raw.decode("utf-8", "replace")
+        if "html" in ct:
+            p = _Text()
+            try:
+                p.feed(text); p.close()
+            except Exception:
+                pass
+            title, desc, body_text = p.title.strip(), p.desc, "".join(p.out)
+        else:
+            title, desc, body_text = "", "", text
+        body_text = re.sub(r"[ \t\r\f\v]+", " ", body_text)
+        body_text = re.sub(r"\n\s*\n+", "\n\n", body_text).strip()
+        return {"url": url, "title": re.sub(r"\s+", " ", title)[:300], "description": desc, "text": body_text[:20000], "cut": len(body_text) > 20000}
+    raise Refused("That website sends you round too many times.", 502)
+
+
 def guide():
     return {"name": "HWL Systems API", "keys": "https://auth.chausima.com/apikeys/",
             "how": "Send your key as 'Authorization: Bearer hwl_...' (or 'X-Api-Key: hwl_...').",
@@ -486,6 +654,14 @@ class Api(http.server.BaseHTTPRequestHandler):
                 b = self.body() if method == "POST" else {}
                 spend(k, "remix")
                 return self.reply(200, remix(k, method, s[6:], b))
+            if s == "search" and method == "GET":
+                spend(k, "search")
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                g = lambda x: (qs.get(x) or [""])[0]
+                return self.reply(200, search(g("q"), g("n"), g("start")))
+            if s == "web" and method == "POST":
+                b = self.body(); spend(k, "web")
+                return self.reply(200, web(k, b))
             if s == "linkcheck" and method == "POST":
                 b = self.body(); spend(k, "linkcheck")
                 return self.reply(200, linkcheck(k, b))
