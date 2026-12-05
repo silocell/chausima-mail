@@ -17,7 +17,7 @@ say() { echo "== $*"; }
 docker compose version >/dev/null 2>&1 || { echo "needs Docker with the compose plugin"; exit 1; }
 
 say "source (1time.io $UPSTREAM) and our changes"
-mkdir -p $O $L /srv/chz-send/data/files /var/log/chz-send
+mkdir -p $O $L /srv/chz-send/data/files
 rm -rf $O/src && mkdir -p $O/src
 curl -fsSL https://codeload.github.com/shingrus/1time.io/tar.gz/$UPSTREAM | tar xz -C $O/src --strip-components=1
 python3 "$HERE/patch.py" $O/src "$HERE"
@@ -29,6 +29,8 @@ cd - >/dev/null
 
 say "Launchpad Send's door (sign-in check)"
 install -m 644 "$HERE/gate.py" $L/gate.py
+id chzsend >/dev/null 2>&1 || useradd -r -M -d /nonexistent -s /sbin/nologin chzsend
+mkdir -p /var/log/chz-send && chown chzsend:chzsend /var/log/chz-send && chmod 750 /var/log/chz-send
 v=""; for f in $SB/.env $SB/volumes/functions/.env; do [ -f "$f" ] && v=$(grep -m1 '^JWT_SECRET=' "$f" | cut -d= -f2- | tr -d '"' || true); [ -n "$v" ] && break; done
 [ -n "$v" ] || v=$(docker exec supabase-edge-functions printenv JWT_SECRET 2>/dev/null || true)
 mkdir -p /etc/chz-send && chmod 700 /etc/chz-send
@@ -43,10 +45,11 @@ EnvironmentFile=/etc/chz-send/env
 ExecStart=/usr/bin/python3 -I /usr/local/lib/chz-send/gate.py
 Restart=always
 RestartSec=3
-DynamicUser=yes
-LogsDirectory=chz-send
+User=chzsend
+Group=chzsend
 Environment=SEND_LOG_DIR=/var/log/chz-send
 ProtectSystem=strict
+ReadWritePaths=/var/log/chz-send
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
@@ -92,6 +95,7 @@ fi
 say "check"
 sleep 3
 echo "Send: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8724/ || echo down) (want 200)"
-echo "door: $(curl -s http://127.0.0.1:8723/health || echo down)"
+if curl -s http://127.0.0.1:8723/health | grep -q ok; then echo "door: up"
+else echo "door: DOWN - its log:"; journalctl -u chz-send-gate -n 15 --no-pager | tail -15; fi
 echo "sending on $LP without signing in: $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://$LP/api/saveSecret || echo 'not yet') (want 401)"
 for h in $CH $LP; do echo "$h: $(curl -s -o /dev/null -w '%{http_code}' https://$h/ || echo 'not yet - check its DNS record')"; done
