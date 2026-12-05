@@ -19,15 +19,26 @@ API = os.environ.get("GITHUB_API", "https://api.github.com").rstrip("/")
 RAW = os.environ.get("GITHUB_RAW", "https://raw.githubusercontent.com").rstrip("/")
 OWNER = "storytold"
 
-# id, repo, name on Chausima Design, what it's for, colour
+# id (lowercase letters only: Caddy's rules rely on it), repo, name on Chausima Design, what it's for, colour,
+# the name its icon files use (the repo name unless it differs)
 APPS = [
-    ("photo",  "photocraft",  "Photo",   "Edit pictures with layers, masks and text. Opens PSD files.", "#1f4fd8"),
-    ("vector", "vectorcraft", "Vector",  "Logos, posters and illustrations that stay sharp at any size.", "#c8312b"),
-    ("layout", "designcraft", "Layout",  "Magazines, newsletters and booklets, page by page.", "#1f8a55"),
-    ("pdf",    "pdfcraft",    "PDF",     "Read, mark up, fill in and fix PDFs.", "#e08a12"),
-    ("video",  "filmcraft",   "Video",   "Cut and edit videos on a timeline.", "#7a4fd8"),
-    ("motion", "effectcraft", "Motion",  "Animated titles and motion graphics.", "#d8417a"),
-    ("photos", "lightcraft",  "Photos",  "Sort, pick and touch up a whole photo library.", "#0f8a9a"),
+    ("photo",     "photocraft",    "Photo",     "Edit pictures with layers, masks and text. Opens PSD files.", "#1f4fd8", None),
+    ("vector",    "vectorcraft",   "Vector",    "Logos, posters and illustrations that stay sharp at any size.", "#c8312b", None),
+    ("layout",    "designcraft",   "Layout",    "Magazines, newsletters and booklets, page by page.", "#1f8a55", None),
+    ("pdf",       "printcraft",    "PDF",       "Read, mark up, fill in and fix PDFs.", "#e08a12", "pdfcraft"),
+    ("video",     "filmcraft",     "Video",     "Cut and edit videos on a timeline.", "#7a4fd8", None),
+    ("motion",    "effectcraft",   "Motion",    "Animated titles and motion graphics.", "#d8417a", None),
+    ("photos",    "lightcraft",    "Photos",    "Sort, pick and touch up a whole photo library.", "#0f8a9a", None),
+    ("animate",   "anicraft",      "Animate",   "2D cartoon animation with a timeline, layers and tweens.", "#e0552b", None),
+    ("ui",        "figcraft",      "UI",        "Design app and website screens, then click through them as a prototype.", "#8a3fd1", None),
+    ("slides",    "deckcraft",     "Slides",    "Presentations with themes, pictures, charts and transitions.", "#d97a00", None),
+    ("write",     "wordcraft",     "Write",     "A word processor for essays, letters and reports.", "#2b6cd8", None),
+    ("sheets",    "gridcraft",     "Sheets",    "Spreadsheets: tables, formulas and charts.", "#1e8f4e", None),
+    ("audio",     "soundcraft",    "Audio",     "Record, edit and mix music and sound.", "#c23a6b", None),
+    ("cad",       "cadcraft",      "CAD",       "Technical drawings and 2D and 3D models, to measure.", "#3d5a80", None),
+    ("texture",   "texturecraft",  "Texture",   "Paint colours and materials straight onto 3D models.", "#a0522d", None),
+    ("materials", "materialcraft", "Materials", "Build materials like wood, metal and stone from a node graph.", "#6b7f2a", None),
+    ("remix",     "craftanything", "Remix",     "See how a website, app or game works, then build your own version.", "#0d7c86", "craft-anything"),
 ]
 
 UA = {"User-Agent": "chausima-design-installer", "Accept": "application/vnd.github+json"}
@@ -82,6 +93,56 @@ def safe_extract(data, dest):
     raise ValueError("no index.html in the zip")
 
 
+SNIP = re.compile(r"""["'](\.{1,2}/(?:[^"'/\s]+/)*snippets/[^"'\s]+?\.js)["']""")
+
+
+def fix_app(site):
+    """Make sure a browser app has every file it needs, fixing what can be fixed. Returns a list of problems.
+
+    wasm-bindgen's glue (app/<name>-web.js) imports small helper files as ./snippets/<crate>-<hash>/inline0.js,
+    relative to itself. ArtCraft's web zips put the snippets/ folder next to index.html instead of inside app/,
+    so the browser gets a 404 and the app sits on "Loading..." for ever. The file is in the zip, just one
+    folder too high: copy it to where the glue looks. Nothing in the app itself is changed."""
+    root = os.path.realpath(site)
+    have = {}
+    for here, _d, files in os.walk(root):
+        for f in files:
+            p = os.path.join(here, f)
+            have.setdefault(os.path.relpath(p, root).replace(os.sep, "/"), p)
+    problems = []
+    for rel_js, p in list(have.items()):
+        if not rel_js.endswith(".js"):
+            continue
+        try:
+            text = open(p, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        here = os.path.dirname(p)
+        for imp in sorted(set(SNIP.findall(text))):
+            want = os.path.realpath(os.path.join(here, imp))
+            if not want.startswith(root + os.sep):
+                problems.append(f"{rel_js} wants a file outside the app: {imp}")
+                continue
+            if os.path.isfile(want):
+                continue
+            tail = imp[imp.index("snippets/"):]
+            src = next((q for r, q in sorted(have.items()) if r == tail or r.endswith("/" + tail)), None)
+            if src:
+                os.makedirs(os.path.dirname(want), exist_ok=True)
+                shutil.copyfile(src, want)
+                print(f"    fixed: {os.path.relpath(want, root)} (copied from {os.path.relpath(src, root)})")
+            else:
+                problems.append(f"missing {os.path.relpath(want, root)}")
+    # the app's code comes in numbered parts listed in app/parts.txt
+    pt = os.path.join(root, "app", "parts.txt")
+    if os.path.isfile(pt):
+        for line in open(pt, encoding="utf-8", errors="ignore"):
+            for word in line.split():
+                if re.search(r"\.part-[a-z]+$", word) and not os.path.isfile(os.path.join(root, "app", word)):
+                    problems.append(f"missing app/{word}")
+    return problems
+
+
 def app_icons(repo, tag):
     """The app's own icon PNGs at this version, from its source code: {path: bytes}."""
     tree = json.loads(get(f"{API}/repos/{OWNER}/{repo}/git/trees/{tag}?recursive=1"))
@@ -95,11 +156,12 @@ def app_icons(repo, tag):
     return out
 
 
-def app_icon(repo, tag):
+def app_icon(repo, tag, stem=None):
     """The app's own icon (its MIT/Apache artwork) as a PNG, from its source at this version, or None."""
-    for pth in (f"assets/app-icon/hicolor/128x128/apps/ai.storyteller.{repo}.png",
-                f"assets/app-icon/hicolor/256x256/apps/ai.storyteller.{repo}.png",
-                f"assets/app-icon/{repo}-1024.png"):
+    stem = stem or repo
+    for pth in (f"assets/app-icon/hicolor/128x128/apps/ai.storyteller.{stem}.png",
+                f"assets/app-icon/hicolor/256x256/apps/ai.storyteller.{stem}.png",
+                f"assets/app-icon/{stem}-1024.png"):
         try:
             b = get(f"{RAW}/{OWNER}/{repo}/{tag}/{pth}", timeout=60)
             if b[:8] == b"\x89PNG\r\n\x1a\n" and len(b) < 3_000_000:
@@ -117,7 +179,7 @@ def main(root):
     except Exception:
         pass
     result = []
-    for aid, repo, name, blurb, colour in APPS:
+    for aid, repo, name, blurb, colour, stem in APPS:
         entry = {"id": aid, "name": name, "blurb": blurb, "colour": colour, "repo": repo,
                  "source": f"https://github.com/{OWNER}/{repo}"}
         prev = old.get(aid, {})
@@ -139,7 +201,12 @@ def main(root):
             # (copies changed by the old logo swap - rebranded > 0 - are downloaded again, clean)
             if prev.get("version") == web["tag_name"] and prev.get("rebranded", 0) == 0 and prev.get("as_released") and os.path.isfile(os.path.join(folder, "index.html")):
                 print(f"  {name}: {web['tag_name']} (already up to date)")
-                entry["web"] = f"/apps/{aid}/"
+                bad = fix_app(folder)
+                if bad:
+                    print(f"  {name}: won't start in the browser ({'; '.join(bad[:3])})")
+                    entry["broken"] = bad[:5]
+                else:
+                    entry["web"] = f"/apps/{aid}/"
                 entry["licences"] = prev.get("licences", [])
                 entry["rebranded"] = 0; entry["as_released"] = True
             else:
@@ -149,6 +216,7 @@ def main(root):
                 os.makedirs(tmp)
                 try:
                     site = safe_extract(get(a["browser_download_url"], timeout=600), tmp)
+                    bad = fix_app(site)
                     entry["licences"] = []
                     for f in ("LICENSE-MIT", "LICENSE-APACHE", "LICENSE", "NOTICE"):
                         try:
@@ -164,8 +232,12 @@ def main(root):
                     shutil.move(site, folder)
                     shutil.rmtree(tmp, ignore_errors=True)
                     shutil.rmtree(folder + ".old", ignore_errors=True)
-                    entry["web"] = f"/apps/{aid}/"
-                    print(f"  {name}: {web['tag_name']} installed")
+                    if bad:
+                        entry["broken"] = bad[:5]
+                        print(f"  {name}: {web['tag_name']} downloaded, but won't start in the browser ({'; '.join(bad[:3])})")
+                    else:
+                        entry["web"] = f"/apps/{aid}/"
+                        print(f"  {name}: {web['tag_name']} installed")
                 except Exception as e:
                     shutil.rmtree(tmp, ignore_errors=True)
                     print(f"  {name}: download failed ({e}); keeping what's there")
@@ -178,7 +250,7 @@ def main(root):
         tag = (web or dl or {}).get("tag_name")
         ipath = os.path.join(root, "apps", f"{aid}-icon.png")
         if tag and (prev.get("icon_version") != tag or not os.path.isfile(ipath)):
-            png = app_icon(repo, tag)
+            png = app_icon(repo, tag, stem)
             if png:
                 open(ipath + ".new", "wb").write(png); os.replace(ipath + ".new", ipath)
                 entry["icon_version"] = tag

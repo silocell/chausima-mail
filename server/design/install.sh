@@ -22,7 +22,7 @@ mkdir -p /usr/local/lib/chausima-design/logo
 install -m 644 "$HERE"/logo/*.png "$HERE"/logo/chausima.svg /usr/local/lib/chausima-design/logo/
 install -m 644 "$HERE/logo/chausima.svg" $R/chausima.svg
 
-say "apps (first time: about 100 MB, a minute or two)"
+say "apps (first time: up to about 1 GB for all 17, several minutes)"
 python3 /usr/local/lib/chausima-design/fetch.py $R
 chmod -R a+rX $R
 if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -R -t httpd_sys_content_t $R 2>/dev/null || true; fi
@@ -106,6 +106,6 @@ echo "home page: $(curl -s -o /dev/null -w '%{http_code}' https://$HOST/ || echo
 python3 - <<'P'
 import json
 for a in json.load(open("/srv/chausima-design/apps.json"))["apps"]:
-    print(f"  {a['name']:7} browser: {'yes ' + a.get('version','') if a.get('web') else 'no'}   as released, own icon: {'yes' if a.get('as_released') and not a.get('rebranded') else 'NO'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
+    print(f"  {a['name']:9} browser: {'yes ' + a.get('version','') if a.get('web') else ('BROKEN (' + a['broken'][0] + ')' if a.get('broken') else 'no')}   as released, own icon: {'yes' if a.get('as_released') and not a.get('rebranded') else 'NO'}   downloads: {', '.join(a.get('downloads',{})) or 'none'}")
 P
 echo "Done. Open https://$HOST"
