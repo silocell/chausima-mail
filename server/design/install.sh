@@ -82,7 +82,12 @@ site = """%s {
 \t\tCache-Control "public, max-age=31536000, immutable"
 \t}
 \t@wasm path *.wasm
-\theader @wasm Content-Type application/wasm
+\theader @wasm {
+\t\tContent-Type application/wasm
+\t\tCache-Control no-cache
+\t}
+\t@code path_regexp ^/apps/.*\\.(js|html)$
+\theader @code Cache-Control no-cache
 \tencode zstd gzip
 \tfile_server
 }

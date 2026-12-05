@@ -295,6 +295,8 @@ def main(root):
             entry["icon_version"] = prev.get("icon_version")
         if os.path.isfile(ipath):
             entry["icon"] = f"/apps/{aid}-icon.png"
+            if entry.get("web"):     # the app's own icon as its tab icon
+                brand.set_favicon(os.path.join(root, "apps", aid), f"../{aid}-icon.png")
         if entry.get("web") or entry.get("downloads"):
             result.append(entry)
     tmpj = os.path.join(root, "apps.json.new")

@@ -131,49 +131,51 @@ def rebrand_text(s):
     return s
 
 
+def set_favicon(site, href):
+    """Give the app's page the app's own icon as its tab icon (replacing any it had)."""
+    idx = os.path.join(site, "index.html")
+    try:
+        html = open(idx, encoding="utf-8").read()
+    except OSError:
+        return False
+    t = re.sub(r'\s*<link[^>]*rel="(?:shortcut )?icon"[^>]*>', "", html, flags=re.I)
+    t = re.sub(r'\s*<link[^>]*rel="apple-touch-icon"[^>]*>', "", t, flags=re.I)
+    tag = f'<link rel="icon" type="image/png" href="{href}"><link rel="apple-touch-icon" href="{href}">'
+    t = re.sub(r"</head>", "  " + tag + "\n</head>", t, count=1, flags=re.I) if re.search(r"</head>", t, re.I) else tag + t
+    if t != html:
+        open(idx, "w", encoding="utf-8").write(t)
+    return True
+
+
 def rebrand(site, brand_pngs=()):
-    """site: the unpacked app folder (index.html, app/parts.txt, app/*.part-*).
+    """site: the unpacked app folder (index.html, and app/parts.txt + app/*.part-* or plain *.wasm files).
     Returns (number of replacements, note). Anything unexpected leaves the WebAssembly as it was and says why
     (the caller then doesn't offer the app in the browser, so ArtCraft's marks are never served)."""
+    total, notes, done = 0, [], 0
+    # 1. apps packed in parts (app/parts.txt lists gzip pieces of one WebAssembly file)
     parts_txt = os.path.join(site, "app", "parts.txt")
-    if not os.path.isfile(parts_txt):
-        return 0, "no parts.txt"
-    lines = [l.strip() for l in open(parts_txt) if l.strip()]
-    marker, names = lines[0], lines[1:]
-    if not re.fullmatch(r"[a-z-]+-parts 1", marker) or not names or not all(re.fullmatch(r"[\w.-]+\.part-[a-z]+", n) for n in names):
-        return 0, "unexpected parts.txt"
-    paths = [os.path.join(site, "app", n) for n in names]
-    if not all(os.path.isfile(p) for p in paths):
-        return 0, "a part is missing"
-    blob = b"".join(open(p, "rb").read() for p in paths)
-    try:
-        wasm = gzip.decompress(blob)
-    except OSError:
-        return 0, "parts aren't gzip"
-    if wasm[:4] != b"\x00asm":
-        return 0, "not WebAssembly"
-
-    new, counts = rebrand_bytes(wasm, brand_pngs)
-    assert len(new) == len(wasm)
-    total = sum(v for k, v in counts.items() if not k.startswith("logo picture left"))
-
-    if new != wasm:
-        # pack it again like ArtCraft does, under new names (a hash, so a browser never mixes old and new)
-        part_bytes = max(os.path.getsize(p) for p in paths)
-        packed = gzip.compress(new, compresslevel=9, mtime=0)
-        stem = re.sub(r"\.part-[a-z]+$", "", names[0]) + "-chz" + hashlib.sha256(packed).hexdigest()[:8]
-        letters = [a + b for a in "abcdefghijklmnopqrstuvwxyz" for b in "abcdefghijklmnopqrstuvwxyz"]
-        new_names = []
-        for i in range(0, len(packed), part_bytes):
-            n = f"{stem}.part-{letters[len(new_names)]}"
-            open(os.path.join(site, "app", n), "wb").write(packed[i:i + part_bytes])
-            new_names.append(n)
-        open(parts_txt + ".new", "w").write(marker + "\n" + "\n".join(new_names) + "\n")
-        os.replace(parts_txt + ".new", parts_txt)
-        for p in paths:
-            if os.path.basename(p) not in new_names:
-                os.remove(p)
-
+    if os.path.isfile(parts_txt):
+        n, note = _rebrand_parts(site, parts_txt, brand_pngs)
+        if note.startswith("error:"):
+            return 0, note[6:].strip()
+        total += n; done += 1
+        if note != "ok":
+            notes.append(note)
+    # 2. plain WebAssembly files (apps built straight by Trunk, and start-up helpers)
+    for f in sorted(glob.glob(os.path.join(site, "**", "*.wasm"), recursive=True)):
+        b = open(f, "rb").read()
+        if b[:4] != b"\x00asm":
+            continue
+        new, counts = rebrand_bytes(b, brand_pngs)
+        assert len(new) == len(b)
+        done += 1
+        if new != b:
+            open(f + ".new", "wb").write(new)
+            os.replace(f + ".new", f)
+            total += sum(v for k, v in counts.items() if not k.startswith("logo picture left"))
+        notes += [f"{k} x{v}" for k, v in counts.items() if k.startswith("logo picture left")]
+    if not done:
+        return 0, "no WebAssembly found"
     # the pages and scripts around the app (not the licence files)
     for f in glob.glob(os.path.join(site, "**", "*"), recursive=True):
         rel = os.path.relpath(f, site).replace(os.sep, "/")
@@ -205,8 +207,44 @@ def rebrand(site, brand_pngs=()):
             if new:
                 open(f, "wb").write(new)
                 total += 1
-    note = ", ".join(f"{k} x{v}" for k, v in counts.items() if k.startswith("logo picture left"))
-    return total, note or "ok"
+    return total, ", ".join(notes) or "ok"
+
+
+def _rebrand_parts(site, parts_txt, brand_pngs):
+    lines = [l.strip() for l in open(parts_txt) if l.strip()]
+    marker, names = lines[0], lines[1:]
+    if not re.fullmatch(r"[a-z-]+-parts 1", marker) or not names or not all(re.fullmatch(r"[\w.-]+\.part-[a-z]+", n) for n in names):
+        return 0, "error: unexpected parts.txt"
+    paths = [os.path.join(site, "app", n) for n in names]
+    if not all(os.path.isfile(p) for p in paths):
+        return 0, "error: a part is missing"
+    blob = b"".join(open(p, "rb").read() for p in paths)
+    try:
+        wasm = gzip.decompress(blob)
+    except OSError:
+        return 0, "error: parts aren't gzip"
+    if wasm[:4] != b"\x00asm":
+        return 0, "error: not WebAssembly"
+    new, counts = rebrand_bytes(wasm, brand_pngs)
+    assert len(new) == len(wasm)
+    if new != wasm:
+        # pack it again like ArtCraft does, under new names (a hash, so a browser never mixes old and new)
+        part_bytes = max(os.path.getsize(p) for p in paths)
+        packed = gzip.compress(new, compresslevel=9, mtime=0)
+        stem = re.sub(r"\.part-[a-z]+$", "", names[0]) + "-chz" + hashlib.sha256(packed).hexdigest()[:8]
+        letters = [a + b for a in "abcdefghijklmnopqrstuvwxyz" for b in "abcdefghijklmnopqrstuvwxyz"]
+        new_names = []
+        for i in range(0, len(packed), part_bytes):
+            n = f"{stem}.part-{letters[len(new_names)]}"
+            open(os.path.join(site, "app", n), "wb").write(packed[i:i + part_bytes])
+            new_names.append(n)
+        open(parts_txt + ".new", "w").write(marker + "\n" + "\n".join(new_names) + "\n")
+        os.replace(parts_txt + ".new", parts_txt)
+        for p in paths:
+            if os.path.basename(p) not in new_names:
+                os.remove(p)
+    left = ", ".join(f"{k} x{v}" for k, v in counts.items() if k.startswith("logo picture left"))
+    return sum(v for k, v in counts.items() if not k.startswith("logo picture left")), left or "ok"
 
 
 def leftovers(site):
@@ -221,6 +259,11 @@ def leftovers(site):
             found.append(f"app x{n}")
     except Exception:
         pass
+    for f in glob.glob(os.path.join(site, "**", "*.wasm"), recursive=True):
+        b = open(f, "rb").read()
+        n = len(re.findall(rb"(?i)artcraft", b)) + b.count(ART_MARK)
+        if n:
+            found.append(f"{os.path.relpath(f, site)} x{n}")
     for f in glob.glob(os.path.join(site, "**", "*"), recursive=True):
         rel = os.path.relpath(f, site).replace(os.sep, "/")
         if os.path.isfile(f) and not LEGAL.search(rel) and re.search(r"\.(html?|js|mjs|json|webmanifest|css|svg)$", f, re.I):
