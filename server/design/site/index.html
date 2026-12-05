@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chausima Design</title>
-<meta name="description" content="Free design apps from Chausima: photos, vectors, layout, PDFs, video, animation, slides, documents, spreadsheets, audio, CAD and 3D. In your browser or on your computer.">
+<meta name="description" content="Free design apps: photos, vectors, layout, PDFs, video, animation, slides, documents, spreadsheets, audio, CAD and 3D. In your browser or on your computer.">
 <link rel="icon" href="https://chausima.com/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,6 +59,7 @@ h1{font:800 clamp(2.5rem,7vw,4.2rem)/.98 var(--display);letter-spacing:-.045em;c
 
 footer{max-width:1060px;margin:0 auto;padding:24px 20px 40px;color:var(--soft);font-size:.88rem;border-top:1.5px solid var(--line)}
 footer a{color:var(--soft)}
+footer .dev{margin:14px 0 0;font-weight:700;color:var(--ink)}
 @media (max-width:520px){.tool{grid-template-columns:52px 1fr}.tool .mark{width:52px;height:52px;border-radius:15px}.tool .ver{position:static;grid-column:2}}
 </style>
 </head>
@@ -66,10 +67,10 @@ footer a{color:var(--soft)}
 <header class="top">
   <a class="brand" href="/">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#17245c"/><path d="M10 22l7-12 5 8" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="11" r="2.4" fill="#c8312b"/></svg>
-    Chausima Design
+    <span data-name>Chausima Design</span>
   </a>
   <span class="sp"></span>
-  <span data-chausima-apps></span>
+  <span data-chausima-apps data-chausima-only></span>
 </header>
 
 <main>
@@ -83,11 +84,11 @@ footer a{color:var(--soft)}
   <section class="how">
     <div>
       <h3>Your work stays with you</h3>
-      <p>The apps run on your own device. Nothing you make is uploaded. Use Save or Export to keep a copy before you close the tab.</p>
+      <p>The design apps run on your own device, and nothing you make in them is uploaded. Use Save or Export to keep a copy before you close the tab. (Remix is different: it builds on our server, and what it makes is kept for 7 days.)</p>
     </div>
     <div>
       <h3>Put it in the Suite</h3>
-      <p>Saved something? Add it to a doc, slide or folder in <a href="https://suite.chausima.com/">Chausima Suite</a> to share it with your class.</p>
+      <p>Saved something? Add it to a doc, slide or folder in <a href="https://suite.chausima.com/" data-suite>Chausima Suite</a> to share it with your class.</p>
     </div>
     <div>
       <h3>Early versions</h3>
@@ -98,7 +99,20 @@ footer a{color:var(--soft)}
 
 <footer>
   The apps on this page are open source, shared under the MIT or Apache-2.0 licence. Each app's licence is in its folder, and its source code is linked under it.
+  <p class="dev">Developed by Chausima, HWL Systems</p>
 </footer>
+<script>/* One site, two names: Launchpad Design on civilinitiatives.org, Chausima Design on chausima.com */
+(function(){
+  var lp = /(^|\.)civilinitiatives\.org$/i.test(location.hostname);
+  var name = lp ? "Launchpad Design" : "Chausima Design";
+  document.title = document.title.replace("Chausima Design", name);
+  document.querySelectorAll("[data-name]").forEach(function(e){ e.textContent = name; });
+  document.querySelectorAll("[data-chausima-only]").forEach(function(e){ if (lp) e.remove(); });
+  document.querySelectorAll("[data-suite]").forEach(function(a){
+    if (lp) { a.href = "https://suite.civilinitiatives.org/"; a.textContent = "Launchpad Suite"; }
+  });
+})();
+</script>
 
 <script>
 (function(){

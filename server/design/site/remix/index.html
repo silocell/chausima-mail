@@ -76,6 +76,7 @@ h2.sec{font:700 1.4rem/1.2 var(--display);color:var(--ink);margin:38px 0 12px}
 .job .btn{min-height:42px;padding:0 16px;font-size:.95rem}
 .empty{color:var(--soft);border:1.5px dashed var(--line);border-radius:18px;padding:18px}
 .small{color:var(--soft);font-size:.86rem;margin-top:26px}
+.small.dev{margin-top:8px;font-weight:700;color:var(--ink)}
 @media (max-width:560px){
   .card{padding:16px;border-radius:18px}
   .tabs button{font-size:.82rem;min-height:58px}
@@ -89,7 +90,7 @@ h2.sec{font:700 1.4rem/1.2 var(--display);color:var(--ink);margin:38px 0 12px}
 <header class="top">
   <a class="brand" href="/">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#17245c"/><path d="M10 22l7-12 5 8" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="11" r="2.4" fill="#c8312b"/></svg>
-    Chausima Design
+    <span data-name>Chausima Design</span>
   </a>
   <span class="sp"></span>
   <a class="back" href="/">&#8592; All apps</a>
@@ -153,8 +154,21 @@ h2.sec{font:700 1.4rem/1.2 var(--display);color:var(--ink);margin:38px 0 12px}
   </section>
 
   <p class="small">Remix uses Craft Anything, open source under the MIT or Apache-2.0 licence. Everything is checked for school before it's made. What you make is private to you unless you share its link.</p>
+  <p class="small dev">Developed by Chausima, HWL Systems</p>
 </main>
 
+<script>/* One site, two names: Launchpad Design on civilinitiatives.org, Chausima Design on chausima.com */
+(function(){
+  var lp = /(^|\.)civilinitiatives\.org$/i.test(location.hostname);
+  var name = lp ? "Launchpad Design" : "Chausima Design";
+  document.title = document.title.replace("Chausima Design", name);
+  document.querySelectorAll("[data-name]").forEach(function(e){ e.textContent = name; });
+  document.querySelectorAll("[data-chausima-only]").forEach(function(e){ if (lp) e.remove(); });
+  document.querySelectorAll("[data-suite]").forEach(function(a){
+    if (lp) { a.href = "https://suite.civilinitiatives.org/"; a.textContent = "Launchpad Suite"; }
+  });
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js"></script>
 <script src="https://civilinitiatives.org/auth-store.js?b=20261026a"></script>
 <script>

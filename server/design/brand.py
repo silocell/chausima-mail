@@ -165,7 +165,7 @@ def set_favicon(site, href):
     return True
 
 
-BACK = ('<a id="chz-back" href="/" title="Back to Chausima Design" aria-label="Back to Chausima Design" '
+BACK = ('<a id="chz-back" href="/" title="Back to all the apps" aria-label="Back to all the apps" '
         'style="position:fixed;left:10px;bottom:10px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;'
         'height:32px;padding:0 12px 0 10px;border-radius:999px;background:rgba(23,36,92,.88);color:#fff;'
         'font:700 13px/1 system-ui,-apple-system,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35);'
