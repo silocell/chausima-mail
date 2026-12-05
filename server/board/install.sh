@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Board: a shared whiteboard you can draw on together, live (Excalidraw, MIT).
 #   https://board.chausima.com          Chausima Board  - anyone
-#   https://board.civilinitiatives.org  Launchpad Board - drawing is open; joining a live session needs a Launchpad sign-in
+#   https://whiteboard.civilinitiatives.org  Launchpad Board - drawing is open; joining a live session needs a Launchpad sign-in
 # Live sessions are end-to-end encrypted (the key is in the link); the server only passes updates along.
 # Nothing goes to Excalidraw's own servers (see patch.py). Needs DNS: an A record "board" -> this server on both
 # domains. Uses Launchpad Send's door for the sign-in check, so install Send first.
@@ -12,7 +12,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 O=/opt/chz-board; CF=/etc/caddy/Caddyfile
 EXCALIDRAW=597a2c8fcbfba4f99d3a4d3b0758c663eb18657c     # versions this is tested with
 ROOM=03ff435860b508d7cd9e005cfc90f7977ae2a593
-CH=${BOARD_CHAUSIMA:-board.chausima.com}; LP=${BOARD_LAUNCHPAD:-board.civilinitiatives.org}
+CH=${BOARD_CHAUSIMA:-board.chausima.com}; LP=${BOARD_LAUNCHPAD:-whiteboard.civilinitiatives.org}
 say() { echo "== $*"; }
 docker compose version >/dev/null 2>&1 || { echo "needs Docker with the compose plugin"; exit 1; }
 systemctl is-active --quiet chz-send-gate || echo "note: Launchpad Send's door isn't running - install Send first, or live sessions on $LP won't connect"
