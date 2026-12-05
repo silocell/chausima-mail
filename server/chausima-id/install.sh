@@ -19,6 +19,8 @@ create table if not exists public.chausima_accounts (
   last_login timestamptz,
   disabled boolean not null default false
 );
+-- Launchpad accounts (Microsoft) can sign in to Chausima tools: their Chausima account is linked here
+alter table public.chausima_accounts add column if not exists launchpad_id uuid unique;
 alter table public.chausima_accounts enable row level security;
 revoke all on public.chausima_accounts from anon, authenticated, public;
 grant all on public.chausima_accounts to service_role;
@@ -30,6 +32,17 @@ cp "$HERE/chausima-id/index.ts" "$HERE/chausima-id/names.ts" $FN/chausima-id/
 [ -f $FN/chausima-id/clients.json ] || echo '{}' > $FN/chausima-id/clients.json
 chmod 644 $FN/chausima-id/*.ts $FN/chausima-id/clients.json
 ( cd $SB && docker compose up -d --force-recreate --no-deps functions >/dev/null 2>&1 || docker restart supabase-edge-functions >/dev/null )
+echo "== Launchpad sign-in can come back to the Chausima account page"
+# Supabase only sends people back to addresses on its list; add chausima.com/account/ (kept if already there)
+if ! grep -q '^ADDITIONAL_REDIRECT_URLS=.*chausima\.com/account' $SB/.env; then
+  cp $SB/.env /root/supabase.env.before-chausima-launchpad
+  if grep -q '^ADDITIONAL_REDIRECT_URLS=' $SB/.env; then
+    sed -i -E 's#^ADDITIONAL_REDIRECT_URLS="?([^"]*)"?$#ADDITIONAL_REDIRECT_URLS="\1,https://chausima.com/account/**"#; s#^ADDITIONAL_REDIRECT_URLS=",#ADDITIONAL_REDIRECT_URLS="#' $SB/.env
+  else
+    echo 'ADDITIONAL_REDIRECT_URLS="https://chausima.com/account/**"' >> $SB/.env
+  fi
+  ( cd $SB && docker compose up -d --no-deps auth >/dev/null 2>&1 ) && echo "sign-in service restarted with chausima.com/account/ on its list"
+else echo "already on the list"; fi
 echo "== Caddy"
 cp $CF $CF.before-chausima-id
 if ! grep -q 'chausima-id-route' $CF; then

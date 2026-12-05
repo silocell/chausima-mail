@@ -8,6 +8,8 @@
    Endpoints (POST JSON unless noted):
      /signup {username,name,password}     /login {username,password}     /me (Authorization: Chausima <token>)
      /password {old,new}                  /approve {req}  (after signing in on chausima.com/account)
+     /launchpad {token}   sign in with a Launchpad account (Microsoft): the Launchpad sign-in's token is checked here,
+                          and the person gets their own Chausima account, linked to it (made the first time)
      GET /.well-known/openid-configuration, GET /authorize, POST /token, GET|POST /userinfo, GET /jwks */
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { usernameProblem, nameProblem } from "./names.ts";
@@ -36,7 +38,7 @@ async function verify(tok: string, use: string, secret = SIGN_SECRET): Promise<R
     const [h, p, s] = tok.split(".");
     if (!(await crypto.subtle.verify("HMAC", await hkey(secret), unb64u(s), enc.encode(h + "." + p)))) return null;
     const c = JSON.parse(new TextDecoder().decode(unb64u(p)));
-    if (c.use !== use || (c.exp && c.exp < Date.now() / 1000)) return null;
+    if ((use ? c.use !== use : c.use !== undefined) || (c.exp && c.exp < Date.now() / 1000)) return null;
     return c;
   } catch { return null; }
 }
@@ -173,6 +175,43 @@ Deno.serve(async (req) => {
     const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: await hashPw(pw) }).select("id,username,name,pass,disabled").single();
     if (error) return json({ ok: false, reason: /duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : "Couldn't make the account just now." });
     return json({ ok: true, token: await session(data as Acct), user: publicUser(data as Acct) });
+  }
+  if (path === "/launchpad") {
+    /* "Use my Launchpad account": the account page signs in with Microsoft through the Launchpad's sign-in service
+       and hands over that sign-in's token. Checked here (signature, expiry, a real Launchpad user who isn't banned);
+       the person gets a Chausima account linked to their Launchpad one (no password: they always come in this way). */
+    if (over("lp:" + ip, 20, 900_000)) return json({ ok: false, reason: "Too many tries. Wait 15 minutes and try again." }, 429);
+    const b = await body();
+    const c = await verify(String(b.token ?? ""), "", Deno.env.get("JWT_SECRET") || "").catch(() => null) as any;
+    if (!c || c.role !== "authenticated" || !c.sub) return json({ ok: false, reason: "Your Launchpad sign-in didn't come through. Try again." }, 401);
+    const { data: ud } = await db.auth.admin.getUserById(String(c.sub));
+    const lu = ud?.user as any;
+    if (!lu || (lu.banned_until && new Date(lu.banned_until) > new Date())) return json({ ok: false, reason: "That Launchpad account can't be used here." }, 403);
+    const { data: linked } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("launchpad_id", lu.id).maybeSingle();
+    let a = linked as Acct | null;
+    if (!a) {
+      const email = String(lu.email ?? "");
+      const meta = lu.user_metadata ?? {};
+      let name = String(meta.full_name || meta.name || email.split("@")[0] || "Launchpad user").trim().replace(/\s+/g, " ").slice(0, 60);
+      if (nameProblem(name)) name = "Launchpad user";
+      let base = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._]/g, "").replace(/^[._]+/, "").replace(/\.\.+/g, ".").slice(0, 24);
+      if (base.length < 3 || usernameProblem(base)) base = "lp" + String(lu.id).replace(/-/g, "").slice(0, 8);
+      let made: Acct | null = null;
+      for (let i = 0; i < 20 && !made; i++) {
+        const username = (i === 0 ? base : `${base}.${i + 1}`).replace(/\.$/, "");
+        const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: "launchpad$" + lu.id, launchpad_id: lu.id }).select("id,username,name,pass,disabled").single();
+        if (!error) made = data as Acct;
+        else if (!/duplicate|unique/i.test(error.message)) break;
+        else if (/launchpad_id/i.test(error.message)) {   // made at the same moment by another tab
+          const { data: again } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("launchpad_id", lu.id).maybeSingle();
+          made = again as Acct | null; break;
+        }
+      }
+      a = made;
+    }
+    if (!a || a.disabled) return json({ ok: false, reason: "Couldn't sign you in with the Launchpad just now." });
+    await db.from("chausima_accounts").update({ last_login: new Date().toISOString() }).eq("id", a.id);
+    return json({ ok: true, token: await session(a), user: publicUser(a) });
   }
   if (path === "/login") {
     const b = await body(); const username = cleanUser(b.username), pw = String(b.password ?? "");
