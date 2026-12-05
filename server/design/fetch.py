@@ -183,6 +183,25 @@ def app_icon(repo, tag, stem=None):
     return None
 
 
+def known_release(repo, prev):
+    """When GitHub's check limit (60 an hour) is used up: the release we already know about, rebuilt from
+    last time's apps.json. Release downloads aren't counted against that limit, only the checks are."""
+    tag = prev.get("version")          # only apps that had a browser version
+    if not tag:
+        return None
+    ver = tag[1:] if tag.startswith("v") else tag
+    base = os.environ.get("GITHUB_WEB", "https://github.com").rstrip("/") + f"/{OWNER}/{repo}/releases/download/{tag}/"
+    names = [f"{repo}-web-{ver}.zip", f"{repo}-web-{tag}.zip"]
+    if repo == "printcraft":
+        names += [f"pdfcraft-web-{ver}.zip"]
+    if repo == "craftanything":
+        names += [f"craft-anything-web-{ver}.zip"]
+    assets = [{"name": names[0], "browser_download_url": base + names[0], "alts": [base + n for n in names[1:]]}]
+    for d in (prev.get("downloads") or {}).values():
+        assets.append({"name": d["file"], "browser_download_url": d["url"], "size": d.get("mb", 0) * 1048576})
+    return [{"tag_name": tag, "draft": False, "prerelease": bool(prev.get("test_release")), "assets": assets}]
+
+
 def keep_or_remove(prev, folder, entry, name):
     """A new copy couldn't be installed: keep the old one only if it already has the Chausima Design name
     (under the current rules); an older copy that still shows ArtCraft's marks is taken down."""
@@ -222,13 +241,19 @@ def main(root):
             entry["checked"] = time.time()
         except Exception as e:
             print(f"  {name}: couldn't check for updates ({e})")
-            if prev:
-                if prev.get("web") and prev.get("brand") != brand.VERSION:
-                    prev = {k: v for k, v in prev.items() if k != "web"}
-                    shutil.rmtree(os.path.join(root, "apps", aid), ignore_errors=True)
-                    print(f"  {name}: old copy taken down (it still had ArtCraft's name in it); run the installer again later")
-                result.append(prev)
-            continue
+            if prev.get("web") and prev.get("brand") == brand.VERSION:
+                result.append(prev)          # installed and rebranded: keep it as it is
+                continue
+            rels = known_release(repo, prev)
+            if not rels:
+                if prev:
+                    if prev.get("web"):      # an old copy that still has ArtCraft's name in it
+                        prev = {k: v for k, v in prev.items() if k != "web"}
+                        shutil.rmtree(os.path.join(root, "apps", aid), ignore_errors=True)
+                        print(f"  {name}: old copy taken down (it still had ArtCraft's name in it); run the installer again later")
+                    result.append(prev)
+                continue
+            print(f"  {name}: using the version it had last time ({prev.get('version')}), downloaded straight from its release")
         web = pick(rels, web_zip)
         dl = pick(rels, lambda r: bool(desktop(r)))
         entry["downloads"] = desktop(dl)
@@ -254,7 +279,15 @@ def main(root):
                 shutil.rmtree(tmp, ignore_errors=True)
                 os.makedirs(tmp)
                 try:
-                    site = safe_extract(get(a["browser_download_url"], timeout=600), tmp)
+                    data, err = None, None
+                    for url in [a["browser_download_url"]] + a.get("alts", []):
+                        try:
+                            data = get(url, timeout=600); break
+                        except Exception as e2:
+                            err = e2
+                    if data is None:
+                        raise err
+                    site = safe_extract(data, tmp)
                     bad = fix_app(site)
                     if not bad:
                         n, note = brand.rebrand(site, brand_pictures(repo, web["tag_name"]))
