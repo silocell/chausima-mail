@@ -44,6 +44,13 @@ PER_MINUTE = int(os.environ.get("HWLAPI_PER_MINUTE", "120"))           # bursts,
 FREE_KEYS_PER_IP = int(os.environ.get("HWLAPI_FREE_KEYS_PER_IP", "3"))  # free keys made per address per day
 USER_KEYS_MAX = int(os.environ.get("HWLAPI_USER_KEYS_MAX", "10"))       # active keys per Launchpad account
 CODE_DAYS = 7
+# the built-in demo key ("demo"), for the test page on status.civilinitiatives.org/api: no account behind it, a small
+# shared daily limit, and only services that don't act as anyone (search, web, safety check)
+DEMO_PER_DAY = int(os.environ.get("HWLAPI_DEMO_PER_DAY", "500"))
+DEMO_PER_IP = int(os.environ.get("HWLAPI_DEMO_PER_IP", "40"))
+DEMO_SERVICES = {"linkcheck", "search", "web"}
+DEMO = {"id": "demo", "hash": "", "prefix": "demo", "name": "Built-in demo key", "owner": None, "email": None, "created": 0,
+        "last_used": None, "unlimited": 0, "unlimited_note": None, "revoked": 0, "ip": None, "demo": True}
 
 SERVICES = {
     "ai.chat":   {"name": "Launchpad AI", "signed_in": True, "path": "POST /api/v1/ai/chat"},
@@ -197,6 +204,8 @@ def rank(owner):
 
 
 def tier(k):
+    if k.get("demo"):
+        return "demo"
     rk = rank(k["owner"])
     if rk == "admin":
         return "admin"
@@ -207,17 +216,29 @@ def tier(k):
 
 def day_limit(k):
     t = tier(k)
-    return None if t in ("admin", "unlimited") else {"priority": PRIORITY_PER_DAY, "launchpad": USER_PER_DAY, "free": FREE_PER_DAY}[t]
+    return None if t in ("admin", "unlimited") else {"demo": DEMO_PER_DAY, "priority": PRIORITY_PER_DAY, "launchpad": USER_PER_DAY, "free": FREE_PER_DAY}[t]
 
 
 def used(c, kid, day=None):
     return c.execute("select coalesce(sum(n), 0) from usage where key_id=? and day=?", (kid, day or today())).fetchone()[0]
 
 
-def spend(k, service):
+def spend(k, service, ip=""):
     """Count one call, or refuse it (signed-in only, daily limit, bursts)."""
     s = SERVICES[service]
-    if s["signed_in"] and not k["owner"]:
+    if k.get("demo"):
+        if service not in DEMO_SERVICES:
+            raise Refused(s["name"] + " needs your own key: make one at auth.chausima.com/apikeys.", 403)
+        with lock:
+            c = db()
+            mine = c.execute("select coalesce(sum(n),0) from usage where key_id=? and day=?", ("demo:" + ip, today())).fetchone()[0]
+            if mine >= DEMO_PER_IP:
+                c.close()
+                raise Refused("That's all the demo tries for today. Make your own free key at auth.chausima.com/apikeys.", 429)
+            c.execute("insert into usage(key_id, day, service, n) values(?,?,?,1) on conflict(key_id, day, service) do update set n=n+1",
+                      ("demo:" + ip, today(), service))
+            c.close()
+    elif s["signed_in"] and not k["owner"]:
         raise Refused(s["name"] + " needs a Launchpad key: sign in on auth.chausima.com/apikeys and make one there.", 403)
     now = time.time()
     t, lim = tier(k), day_limit(k)      # asks the database (outside the lock) at most every 10 minutes
@@ -234,7 +255,8 @@ def spend(k, service):
             raise Refused("This key has used its %s calls for today. It starts again at midnight (UK winter time)." % format(lim, ","), 429)
         c.execute("insert into usage(key_id, day, service, n) values(?,?,?,1) on conflict(key_id, day, service) do update set n=n+1",
                   (k["id"], today(), service))
-        c.execute("update keys set last_used=? where id=?", (int(now), k["id"]))
+        if not k.get("demo"):
+            c.execute("update keys set last_used=? where id=?", (int(now), k["id"]))
         c.close()
 
 
@@ -578,6 +600,8 @@ class Api(http.server.BaseHTTPRequestHandler):
 
     def api_key(self):
         k = (self.headers.get("X-Api-Key") or "").strip() or self.bearer()
+        if k == "demo":
+            return dict(DEMO)
         if not k.startswith("hwl_"):
             raise Refused("Send your API key: 'Authorization: Bearer hwl_...'. Make one at auth.chausima.com/apikeys.", 401)
         return find_key(k)
@@ -636,10 +660,16 @@ class Api(http.server.BaseHTTPRequestHandler):
             if s == "me":
                 c = db()
                 per = {r["service"]: r["n"] for r in c.execute("select service, n from usage where key_id=? and day=?", (k["id"], today()))}
+                if k.get("demo"):
+                    per = {r["service"]: r["n"] for r in c.execute("select service, n from usage where key_id=? and day=?", ("demo:" + self.ip(), today()))}
                 out = {**key_info(c, k), "by_service": per,
-                       "services": [x for x, v in SERVICES.items() if k["owner"] or not v["signed_in"]]}
+                       "services": sorted(DEMO_SERVICES) if k.get("demo") else [x for x, v in SERVICES.items() if k["owner"] or not v["signed_in"]]}
+                if k.get("demo"):
+                    out.update(today=sum(per.values()), limit=DEMO_PER_IP)
                 c.close()
                 return self.reply(200, out)
+            if k.get("demo") and s.startswith("key/"):
+                raise Refused("The demo key can't be changed.", 403)
             if s == "key/delete" and method == "POST":
                 with lock:
                     c = db(); c.execute("update keys set revoked=1 where id=?", (k["id"],)); c.close()
@@ -648,22 +678,22 @@ class Api(http.server.BaseHTTPRequestHandler):
                 redeem(k, self.body().get("code"))
                 return self.reply(200, {"tier": "unlimited"})
             if s == "ai/chat" and method == "POST":
-                b = self.body(); spend(k, "ai.chat")
+                b = self.body(); spend(k, "ai.chat", self.ip())
                 return self.reply(200, ai_chat(k, b))
             if s.startswith("remix/"):
                 b = self.body() if method == "POST" else {}
-                spend(k, "remix")
+                spend(k, "remix", self.ip())
                 return self.reply(200, remix(k, method, s[6:], b))
             if s == "search" and method == "GET":
-                spend(k, "search")
+                spend(k, "search", self.ip())
                 qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 g = lambda x: (qs.get(x) or [""])[0]
                 return self.reply(200, search(g("q"), g("n"), g("start")))
             if s == "web" and method == "POST":
-                b = self.body(); spend(k, "web")
+                b = self.body(); spend(k, "web", self.ip())
                 return self.reply(200, web(k, b))
             if s == "linkcheck" and method == "POST":
-                b = self.body(); spend(k, "linkcheck")
+                b = self.body(); spend(k, "linkcheck", self.ip())
                 return self.reply(200, linkcheck(k, b))
             raise Refused("Not found. See https://auth.chausima.com/api/ for the list.", 404)
         except Refused as e:
