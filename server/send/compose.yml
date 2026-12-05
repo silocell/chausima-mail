@@ -1,0 +1,30 @@
+# Send (1time.io, MIT, patched by patch.py). Data: /srv/chz-send/data. Only Caddy on this computer reaches it.
+name: chz-send
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no", "--dir", "/data", "--dbfilename", "dump.rdb"]
+    volumes: ["/srv/chz-send/data:/data"]
+  backend:
+    build: { context: ./src, dockerfile: Dockerfile.backend }
+    image: chz-send-backend:local
+    restart: unless-stopped
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8080
+      REDISHOST: redis:6379
+      REDISPASS: ""
+      FILE_STORAGE_DIR: /data/files
+      SEND_MAX_GB: "30"
+      SEND_MIN_FREE_GB: "12"
+    volumes: ["/srv/chz-send/data:/data"]
+    depends_on: [redis]
+  web:
+    build: { context: ./src, dockerfile: Dockerfile.web }
+    image: chz-send-web:local
+    restart: unless-stopped
+    environment:
+      NGINX_PORT: "8080"
+      BACKEND_UPSTREAM: backend:8080
+    depends_on: [backend]
+    ports: ["127.0.0.1:8724:8080"]
