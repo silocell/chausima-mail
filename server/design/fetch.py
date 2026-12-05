@@ -37,7 +37,7 @@ APPS = [
     ("cad",       "cadcraft",      "CAD",       "Technical drawings and 2D and 3D models, to measure.", "#3d5a80", None),
     ("texture",   "texturecraft",  "Texture",   "Paint colours and materials straight onto 3D models.", "#a0522d", None),
     ("materials", "materialcraft", "Materials", "Build materials like wood, metal and stone from a node graph.", "#6b7f2a", None),
-    ("remix",     "craftanything", "Remix",     "See how a website, app or game works, then build your own version.", "#0d7c86", "craft-anything"),
+    ("remix",     "craftanything", "Remix",     "Rebuild any website your way, make an app or game from a description, or see how a file works. Uses Launchpad AI.", "#0d7c86", "craft-anything"),
 ]
 
 UA = {"User-Agent": "chausima-design-installer", "Accept": "application/vnd.github+json"}
@@ -246,6 +246,8 @@ def main(root):
         if (prev.get("web") and prev.get("brand") == brand.VERSION and time.time() - prev.get("checked", 0) < 12 * 3600
                 and os.environ.get("FORCE_CHECK") != "1" and os.path.isfile(os.path.join(root, "apps", aid, "index.html"))):
             print(f"  {name}: {prev.get('version')} (checked recently)")
+            if aid == "remix":
+                prev["web"] = "/remix/"
             ipath = os.path.join(root, "apps", aid + "-icon.png")
             if os.path.isfile(ipath):
                 brand.set_favicon(os.path.join(root, "apps", aid), f"../{aid}-icon.png")
@@ -356,8 +358,13 @@ def main(root):
             entry["icon"] = f"/apps/{aid}-icon.png"
             if entry.get("web"):     # the app's own icon as its tab icon
                 brand.set_favicon(os.path.join(root, "apps", aid), f"../{aid}-icon.png")
+        if aid == "remix":       # the full Craft Anything runs on the server (server/remix), not the small file viewer
+            entry["web"] = "/remix/"; entry.pop("broken", None)
         if entry.get("web") or entry.get("downloads"):
             result.append(entry)
+    for e in result:             # Remix opens the full version on the server, whichever way its entry was made
+        if e.get("id") == "remix":
+            e["web"] = "/remix/"; e.pop("broken", None)
     tmpj = os.path.join(root, "apps.json.new")
     json.dump({"apps": result}, open(tmpj, "w"), indent=1)
     os.replace(tmpj, os.path.join(root, "apps.json"))

@@ -16,6 +16,7 @@ say() { echo "== $*"; }
 say "files"
 mkdir -p $R/apps /usr/local/lib/chausima-design
 install -m 644 "$HERE/site/index.html" $R/index.html
+mkdir -p $R/remix && install -m 644 "$HERE/site/remix/index.html" $R/remix/index.html
 install -m 755 "$HERE/fetch.py" /usr/local/lib/chausima-design/fetch.py
 install -m 644 "$HERE/brand.py" /usr/local/lib/chausima-design/brand.py
 rm -f /usr/local/lib/chausima-design/logo.py
@@ -88,6 +89,23 @@ site = """%s {
 \t}
 \t@code path_regexp ^/apps/.*\\.(js|html)$
 \theader @code Cache-Control no-cache
+\t# Remix (the full Craft Anything, server/remix): its API, and what it builds on a sealed-off origin
+\t@remixup path /remix/api/upload
+\trequest_body @remixup {
+\t\tmax_size 52MB
+\t}
+\thandle /remix/api/* {
+\t\treverse_proxy 127.0.0.1:8721
+\t}
+\thandle_path /remix/out/* {
+\t\troot * /srv/chz-remix/out
+\t\theader Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads"
+\t\theader Cache-Control no-cache
+\t\theader X-Robots-Tag noindex
+\t\tfile_server
+\t}
+\t@remixpage path /remix/ /remix/index.html
+\theader @remixpage Cache-Control no-cache
 \tencode zstd gzip
 \tfile_server
 }
