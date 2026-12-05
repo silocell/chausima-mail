@@ -14,6 +14,8 @@ id hwlapi >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin
 mkdir -p $L $E $V /srv/hwl-signin/apikeys
 install -m 644 "$HERE/apikeys.py" $L/apikeys.py
 install -m 644 "$HERE/site/index.html" /srv/hwl-signin/apikeys/index.html
+chmod 755 /srv/hwl-signin/apikeys; chmod 644 /srv/hwl-signin/apikeys/index.html
+if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -R -t httpd_sys_content_t /srv/hwl-signin 2>/dev/null || true; fi
 chown hwlapi:hwlapi $V; chmod 700 $V
 chmod 750 $E; chown root:hwlapi $E
 
@@ -70,8 +72,8 @@ import re, sys
 p = sys.argv[1]; s = open(p).read()
 s = re.sub(r"\t# hwl-api-route.*?# hwl-api-route-end\n", "", s, flags=re.S)
 add = ("\t# hwl-api-route\n"
-       "\t@hwlapikeys {\n\t\thost auth.chausima.com\n\t\tpath /apikeys /apikeys/ /apikeys/index.html\n\t}\n"
-       "\thandle @hwlapikeys {\n\t\troot * /srv/hwl-signin\n\t\trewrite * /apikeys/index.html\n\t\theader Cache-Control no-cache\n"
+       "\t@hwlapikeys {\n\t\thost auth.chausima.com\n\t\tpath /apikeys /apikeys/*\n\t}\n"
+       "\thandle @hwlapikeys {\n\t\tredir /apikeys /apikeys/ 308\n\t\troot * /srv/hwl-signin\n\t\theader Cache-Control no-cache\n"
        "\t\theader X-Frame-Options DENY\n\t\theader Referrer-Policy no-referrer\n\t\tfile_server\n\t}\n"
        "\t@hwlapi {\n\t\thost auth.chausima.com\n\t\tpath /api /api/*\n\t}\n"
        "\thandle @hwlapi {\n\t\trequest_body {\n\t\t\tmax_size 1MB\n\t\t}\n\t\treverse_proxy 127.0.0.1:8741\n\t}\n"
@@ -91,7 +93,10 @@ else
   echo "HWL Admin agent isn't installed here - run server/hwl-admin/install.sh"
 fi
 
-sleep 1
-code=$(curl -s -o /dev/null -w '%{http_code}' https://auth.chausima.com/api/ || true)
-echo "https://auth.chausima.com/api/ -> $code"
+say "check"
+sleep 2
+for u in https://auth.chausima.com/apikeys https://auth.chausima.com/apikeys/ https://auth.chausima.com/api/; do
+  echo "$u -> $(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$u" || echo 'no answer')"
+done
+echo "(want: 308, then 200 text/html, then 200 application/json)"
 echo "Done. Keys page: https://auth.chausima.com/apikeys/   Admin codes: HWL Admin > API keys"
