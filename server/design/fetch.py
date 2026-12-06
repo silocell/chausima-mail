@@ -34,8 +34,8 @@ APPS = [
     ("write",     "wordcraft",     "Write",     "A word processor for essays, letters and reports.", "#2b6cd8", None),
     ("sheets",    "gridcraft",     "Sheets",    "Spreadsheets: tables, formulas and charts.", "#1e8f4e", None),
     ("audio",     "soundcraft",    "Audio",     "Record, edit and mix music and sound.", "#c23a6b", None),
-    # HWL DAW: our own beat-making version of Audio, built from silocell/hwl-daw (its own web releases)
-    ("daw",       "hwl-daw",       "HWL DAW",   "Make beats and songs: a step sequencer, piano roll and mixer, on top of Audio's editing.", "#e4572e", None, "silocell"),
+    # SK Studio: our own beat-making version of Audio, built from silocell/hwl-daw (its own web releases)
+    ("studio",    "hwl-daw",       "SK Studio", "Make beats and songs: a step sequencer, piano roll and mixer, on top of Audio's editing.", "#e4572e", "sk-studio", "silocell"),
     ("cad",       "cadcraft",      "CAD",       "Technical drawings and 2D and 3D models, to measure.", "#3d5a80", None),
     ("texture",   "texturecraft",  "Texture",   "Paint colours and materials straight onto 3D models.", "#a0522d", None),
     ("materials", "materialcraft", "Materials", "Build materials like wood, metal and stone from a node graph.", "#6b7f2a", None),
@@ -239,6 +239,12 @@ def main(root):
     except Exception:
         pass
     result = []
+    # The app first went up as "HWL DAW" at /apps/daw/; it's SK Studio at /apps/studio/ now
+    shutil.rmtree(os.path.join(root, "apps", "daw"), ignore_errors=True)
+    try:
+        os.remove(os.path.join(root, "apps", "daw-icon.png"))
+    except OSError:
+        pass
     global OWNER
     for aid, repo, name, blurb, colour, stem, *rest in APPS:
         OWNER = rest[0] if rest else "storytold"
