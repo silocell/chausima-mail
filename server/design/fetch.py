@@ -19,7 +19,7 @@ RAW = os.environ.get("GITHUB_RAW", "https://raw.githubusercontent.com").rstrip("
 OWNER = "storytold"
 
 # id (lowercase letters only: Caddy's rules rely on it), repo, name on Chausima Design, what it's for, colour,
-# the name its icon files use (the repo name unless it differs)
+# the name its icon files use (the repo name unless it differs), and optionally the GitHub owner (storytold unless given)
 APPS = [
     ("photo",     "photocraft",    "Photo",     "Edit pictures with layers, masks and text. Opens PSD files.", "#1f4fd8", None),
     ("vector",    "vectorcraft",   "Vector",    "Logos, posters and illustrations that stay sharp at any size.", "#c8312b", None),
@@ -34,6 +34,8 @@ APPS = [
     ("write",     "wordcraft",     "Write",     "A word processor for essays, letters and reports.", "#2b6cd8", None),
     ("sheets",    "gridcraft",     "Sheets",    "Spreadsheets: tables, formulas and charts.", "#1e8f4e", None),
     ("audio",     "soundcraft",    "Audio",     "Record, edit and mix music and sound.", "#c23a6b", None),
+    # HWL DAW: our own beat-making version of Audio, built from silocell/hwl-daw (its own web releases)
+    ("daw",       "hwl-daw",       "HWL DAW",   "Make beats and songs: a step sequencer, piano roll and mixer, on top of Audio's editing.", "#e4572e", None, "silocell"),
     ("cad",       "cadcraft",      "CAD",       "Technical drawings and 2D and 3D models, to measure.", "#3d5a80", None),
     ("texture",   "texturecraft",  "Texture",   "Paint colours and materials straight onto 3D models.", "#a0522d", None),
     ("materials", "materialcraft", "Materials", "Build materials like wood, metal and stone from a node graph.", "#6b7f2a", None),
@@ -188,7 +190,7 @@ def app_icon(repo, tag, stem=None):
     stem = stem or repo
     for pth in (f"assets/app-icon/hicolor/128x128/apps/ai.storyteller.{stem}.png",
                 f"assets/app-icon/hicolor/256x256/apps/ai.storyteller.{stem}.png",
-                f"assets/app-icon/{stem}-1024.png"):
+                f"assets/app-icon/{stem}-1024.png", f"assets/app-icon/{stem}/{stem}-1024.png"):
         try:
             b = get(f"{RAW}/{OWNER}/{repo}/{tag}/{pth}", timeout=60)
             if b[:8] == b"\x89PNG\r\n\x1a\n" and len(b) < 3_000_000:
@@ -237,7 +239,9 @@ def main(root):
     except Exception:
         pass
     result = []
-    for aid, repo, name, blurb, colour, stem in APPS:
+    global OWNER
+    for aid, repo, name, blurb, colour, stem, *rest in APPS:
+        OWNER = rest[0] if rest else "storytold"
         entry = {"id": aid, "name": name, "blurb": blurb, "colour": colour, "repo": repo,
                  "source": f"https://github.com/{OWNER}/{repo}"}
         prev = old.get(aid, {})
