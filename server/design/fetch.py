@@ -72,6 +72,8 @@ def web_zip(rel):
 def pick(releases, want):
     """Newest full release that has what we want, else the newest test release that has it."""
     ok = [r for r in releases if not r.get("draft") and want(r)]
+    # newest first by date: GitHub can list releases in name order ("web-9" before "web-10")
+    ok.sort(key=lambda r: r.get("published_at") or r.get("created_at") or "", reverse=True)
     stable = [r for r in ok if not r.get("prerelease")]
     return (stable or ok or [None])[0]
 
