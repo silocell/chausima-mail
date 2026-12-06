@@ -115,6 +115,14 @@ site = """%s {
 \t}
 \t@remixpage path /remix/ /remix/index.html
 \theader @remixpage Cache-Control no-cache
+\t# LMMS in the browser (server/lmms): its sound threads need a cross-origin isolated page
+\t@lmms path /lmms /lmms/*
+\theader @lmms {
+\t\tCross-Origin-Opener-Policy same-origin
+\t\tCross-Origin-Embedder-Policy require-corp
+\t\tCross-Origin-Resource-Policy same-origin
+\t\tCache-Control no-cache
+\t}
 \tencode zstd gzip
 \tfile_server
 }

@@ -368,6 +368,14 @@ def main(root):
     for e in result:             # Remix opens the full version on the server, whichever way its entry was made
         if e.get("id") == "remix":
             e["web"] = "/remix/"; e.pop("broken", None)
+    if os.path.isfile(os.path.join(root, "lmms", "lmms.wasm")):   # LMMS in the browser (server/lmms), not an ArtCraft app
+        result = [e for e in result if e.get("id") != "lmms"]
+        lmms = {"id": "lmms", "name": "LMMS", "colour": "#28b45f", "web": "/lmms/",
+                "blurb": "Make beats and songs: synths, a beat maker, piano roll and mixer. Best on a computer, in Chrome or Edge.",
+                "source": "https://github.com/silocell/heh-lmms/tree/web"}
+        if os.path.isfile(os.path.join(root, "lmms", "icon.png")):
+            lmms["icon"] = "/lmms/icon.png"
+        result.append(lmms)
     tmpj = os.path.join(root, "apps.json.new")
     json.dump({"apps": result}, open(tmpj, "w"), indent=1)
     os.replace(tmpj, os.path.join(root, "apps.json"))
