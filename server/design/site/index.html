@@ -98,7 +98,7 @@ footer .dev{margin:14px 0 0;font-weight:700;color:var(--ink)}
 </main>
 
 <footer>
-  The apps on this page are open source, shared under the MIT or Apache-2.0 licence (LMMS: GPL-2.0). Each app's licence is in its folder, and its source code is linked under it.
+  Most apps on this page are open source, shared under the MIT or Apache-2.0 licence (LMMS: GPL-2.0); SK Studio is by Chausima Systems. Each app's licence is in its folder, and its source code is linked under it.
   <p class="dev">Developed by Chausima, HWL Systems</p>
 </footer>
 <script>/* One site, two names: Launchpad Design on civilinitiatives.org, Chausima Design on chausima.com */
@@ -172,7 +172,7 @@ footer .dev{margin:14px 0 0;font-weight:700;color:var(--ink)}
         more.appendChild(document.createTextNode(". "));
       }
       if (a.web && a.licences && a.licences.length) { more.appendChild(link("Licence", a.web + a.licences[0])); more.appendChild(document.createTextNode(", ")); }
-      more.appendChild(link(more.childNodes.length ? "source code" : "Source code", a.source, null, true));
+      if (a.source) more.appendChild(link(more.childNodes.length ? "source code" : "Source code", a.source, null, true));
       li.appendChild(more);
     }
     return li;

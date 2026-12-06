@@ -249,7 +249,7 @@ def main(root):
     for aid, repo, name, blurb, colour, stem, *rest in APPS:
         OWNER = rest[0] if rest else "storytold"
         entry = {"id": aid, "name": name, "blurb": blurb, "colour": colour, "repo": repo,
-                 "source": f"https://github.com/{OWNER}/{repo}"}
+                 "source": f"https://github.com/{OWNER}/{repo}" if OWNER == "storytold" else None}
         prev = old.get(aid, {})
         # GitHub allows 60 checks an hour without signing in: an app that's installed, rebranded under the
         # current rules and was checked in the last 12 hours isn't checked again (FORCE_CHECK=1 to override)
@@ -317,7 +317,10 @@ def main(root):
                     site = safe_extract(data, tmp)
                     bad = fix_app(site)
                     if not bad:
-                        n, note = brand.rebrand(site, brand_pictures(repo, web["tag_name"]))
+                        if OWNER == "storytold":
+                            n, note = brand.rebrand(site, brand_pictures(repo, web["tag_name"]))
+                        else:   # our own apps carry their own names already; their required notices stay word for word
+                            n, note = 1, "ok"
                         if n == 0 and note != "ok":
                             bad = [f"couldn't put the Chausima Design name in ({note})"]
                         else:
@@ -325,7 +328,7 @@ def main(root):
                             if note != "ok":
                                 print(f"    note: {note}")
                     entry["licences"] = []
-                    for f in ("LICENSE-MIT", "LICENSE-APACHE", "LICENSE", "NOTICE"):
+                    for f in (("LICENSE-MIT", "LICENSE-APACHE", "LICENSE", "NOTICE") if OWNER == "storytold" else ()):
                         try:
                             text = get(f"https://raw.githubusercontent.com/{OWNER}/{repo}/{web['tag_name']}/{f}")
                             open(os.path.join(site, "_" + f + ".txt"), "wb").write(text)
