@@ -20,7 +20,7 @@ import glob, gzip, hashlib, os, re, struct, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGOS = os.environ.get("CHZ_LOGO_DIR", os.path.join(HERE, "logo"))
-VERSION = 2          # bump when these rules change: every app is then downloaded and rebranded again
+VERSION = 3          # bump when these rules change: every app is then downloaded and rebranded again
 
 # The ArtCraft mark (docs/brand/artcraft-mark.svg, viewBox -10 -19.42 136.34 136.34), and the Chausima ring
 # (logo/chausima.svg's five arcs, one colour) drawn in the same box, in no more characters. Checked with the
@@ -39,6 +39,43 @@ def _same(old, new):
     if len(new) > len(old):
         raise ValueError(f"replacement longer than original: {new!r}")
     return old, new + b" " * (len(old) - len(new))
+
+
+# The apps as Chausima Systems' own (rules v3): their About text, links and credits lines. Applied before the
+# word rules below, on the original wording. Each match is replaced by text no longer than it, padded with
+# spaces at the end of the match.
+OWNER = "Chausima Systems (HWL Systems)"
+PHRASE_RULES = [
+    # "An open-source digital audio workstation from the ArtCraft team." -> "A digital audio workstation by ..."
+    (re.compile(rb"An open[- ]source ([A-Za-z0-9 ,'/&\-]{3,90}?) from the ArtCraft [Tt]eam(\.?)"),
+     lambda m: b"A " + m.group(1) + b" by " + OWNER.encode() + m.group(2)),
+    (re.compile(rb"an open[- ]source ([A-Za-z0-9 ,'/&\-]{3,90}?) from the ArtCraft [Tt]eam(\.?)"),
+     lambda m: b"a " + m.group(1) + b" by " + OWNER.encode() + m.group(2)),
+    (re.compile(rb" from the ArtCraft [Tt]eam(\.?)"), lambda m: b" by Chausima Systems" + m.group(1)),
+    (re.compile(rb"[Bb]y the ArtCraft [Tt]eam(\.?)"), lambda m: b"by Chausima Systems" + m.group(1)),
+    (re.compile(rb"Dual-licensed MIT OR Apache-2\.0\.( Made with Rust and egui\.)?"),
+     lambda m: ("© 2026 Chausima Systems. All rights reserved." if m.group(1) else "© 2026 Chausima Systems.").encode()),
+    (re.compile(rb"Licensed under MIT OR Apache-2\.0\."), lambda m: "© 2026 Chausima Systems.".encode()),
+    (re.compile(rb"Updated by ArtCraft Launcher\."), lambda m: b"Updated by HWL Launcher."),
+    (re.compile(rb"Join us on Discord"), lambda m: b"Chausima Design"),
+    (re.compile(rb"https://github\.com/storytold/"), lambda m: f"https://{SITE}/#".encode()),
+]
+# Copyright lines stay word for word (the licence notice), so they're hidden from the rules while they run.
+COPYRIGHT = re.compile(rb"(Copyright \([cC]\) \d{4}(?:-\d{4})? )ArtCraft")
+SHIELD = b"\x01rtCraft"
+
+
+def _phrases(b, counts):
+    for rx, make in PHRASE_RULES:
+        def sub(m):
+            new = make(m)
+            old = m.group(0)
+            if len(new) > len(old):
+                return old
+            counts["about: " + rx.pattern[:28].decode("latin-1")] = counts.get("about: " + rx.pattern[:28].decode("latin-1"), 0) + 1
+            return new + b" " * (len(old) - len(new))
+        b = rx.sub(sub, b)
+    return b
 
 
 # Longest first. Same length, always.
@@ -72,6 +109,7 @@ TEXT_RULES = [
     ("Artcraft", "Chausima Design"),
     ("ARTCRAFT", "CHAUSIMA DESIGN"),
 ]
+TEXT_RULES += [("An open-source ", "A "), ("an open-source ", "a "), ("Open-source ", ""), ("open-source ", "")]
 LEGAL = re.compile(r"(^|/)_?(LICEN[CS]E|NOTICE|ATTRIBUTION|COPYING)", re.I)
 
 
@@ -135,11 +173,16 @@ def rebrand_bytes(b, brand_pngs=()):
             b = b.replace(pic, new)
         else:
             counts["logo picture left (no same-size Chausima picture)"] = counts.get("logo picture left (no same-size Chausima picture)", 0) + 1
+    size = len(b)
+    b = COPYRIGHT.sub(lambda m: m.group(1) + SHIELD, b)
+    b = _phrases(b, counts)
     for old, new in RULES:
         n = b.count(old)
         if n:
             b = b.replace(old, new)
             counts[old.decode()] = n
+    b = b.replace(SHIELD, b"ArtCraft")
+    assert len(b) == size
     return b, counts
 
 
