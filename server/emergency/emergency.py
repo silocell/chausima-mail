@@ -6,7 +6,7 @@ lockdown, restarts and hwl-recover never stop it; it restarts only on its daily 
 Protection:
   - lives at a secret 24-character address (/etc/hwl-admin/runner-path); every other address says "Nothing here"
   - signing in needs the recovery passphrase AND the admin code together (both stored as scrypt hashes)
-  - 2 wrong sign-ins in a row lock it for 16 hours, for everyone, kept on disk (clear: sudo hwl-admin-pin --unlock)
+  - 2 wrong sign-ins in a row lock it for 6 hours, for everyone, kept on disk (clear: sudo hwl-admin-pin --unlock)
   - a sign-in lasts 10 minutes, from the same internet address only
   - every command is logged (append-only) with time and address; commands stop after 60 seconds
   - the AI only suggests commands; nothing runs until Shiv presses Run
@@ -25,7 +25,7 @@ LOG = os.environ.get("HWL_EMERGENCY_LOG", "/var/log/hwl-emergency.log")
 ADMIN_LOG = os.environ.get("HWL_LOG", "/var/log/hwl-admin.log")
 GUIDE = os.environ.get("HWL_GUIDE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "guide.md"))
 SB_ENV = os.environ.get("HWL_SB_ENV", "/home/opc/supabase/.env")
-LOCK_SECS = 16 * 3600
+LOCK_SECS = 6 * 3600
 SESSION_SECS = 10 * 60
 KEY = os.urandom(32)
 GLOCK = threading.Lock()
@@ -99,11 +99,11 @@ def sign_in(pw, code, ip):
         wrong = int(g.get("wrong") or 0) + 1
         if wrong >= 2:
             guard_save({"wrong": 0, "locked_until": t + LOCK_SECS})
-            log(ip, "emergency_sign_in", "2 wrong in a row: locked 16 hours", "refused")
-            raise Refused("Wrong. That's 2 wrong in a row, so this page is locked for 16 hours.")
+            log(ip, "emergency_sign_in", "2 wrong in a row: locked 6 hours", "refused")
+            raise Refused("Wrong. That's 2 wrong in a row, so this page is locked for 6 hours.")
         guard_save({"wrong": wrong, "locked_until": 0})
         log(ip, "emergency_sign_in", "wrong passphrase or code", "refused")
-        raise Refused("Wrong. One more wrong try locks this page for 16 hours.")
+        raise Refused("Wrong. One more wrong try locks this page for 6 hours.")
 
 
 def session_ok(tok, ip):
