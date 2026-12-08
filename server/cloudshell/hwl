@@ -13,7 +13,8 @@ SSH=(ssh -i "$HOME/.ssh/heh-helper" opc@140.238.91.12)
 SSHT=(ssh -t -i "$HOME/.ssh/heh-helper" opc@140.238.91.12)
 REPO=silocell/chausima-mail
 
-key() { [ -s "$KEYF" ] || { echo "No GitHub key yet: run  hwl token"; exit 1; }; cat "$KEYF"; }
+key() { cat "$KEYF"; }
+need_key() { [ -s "$KEYF" ] || { echo "No GitHub key yet: run  hwl token"; exit 1; }; }
 
 case "${1:-}" in
   token)
@@ -23,12 +24,13 @@ case "${1:-}" in
     ( umask 077; printf '%s' "$k" > "$KEYF" ); unset k
     "$0" check ;;
   check)
+    need_key
     c=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(key)" "https://api.github.com/repos/$REPO")
     case "$c" in 200) echo "works";; 401) echo "GitHub says the key is wrong or expired: run  hwl token";;
       404) echo "The key can't see $REPO: give it access to that repo";; *) echo "GitHub answered $c - try again";; esac ;;
   run)
     [ $# -ge 3 ] || { echo "usage: hwl run <commit> '<command>'"; exit 1; }
-    ref=$2; shift 2
+    need_key; ref=$2; shift 2
     [[ "$ref" =~ ^[0-9a-zA-Z._/-]{1,80}$ ]] || { echo "That doesn't look like a commit."; exit 1; }
     t=$(mktemp); trap 'rm -f "$t"' EXIT
     c=$(curl -sL -o "$t" -w '%{http_code}' -H "Authorization: Bearer $(key)" "https://api.github.com/repos/$REPO/tarball/$ref")
