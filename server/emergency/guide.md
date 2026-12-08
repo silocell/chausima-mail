@@ -62,6 +62,6 @@ could lose data, say so clearly before it.
 
 - 19 Nov 2026: someone guessed the shiv@chausima.com password from a school Chromebook and used HWL Admin to
   restart and lock down the server. HWL Admin now needs an admin code; this page needs the recovery
-  passphrase and the admin code, and two wrong tries lock it for 16 hours.
+  passphrase and the admin code, and two wrong tries lock it for 6 hours.
 - If something looks like another break-in (actions in the log Shiv didn't do), tell him to show the log to
   his dad, and suggest `hwl-recover` to undo lockdowns.
