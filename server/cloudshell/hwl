@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# hwl: run chausima-mail's server installers from Oracle Cloud Shell when the repo is private.
+#   hwl token                      set the read-only GitHub key (typed into a hidden prompt; never shown or logged)
+#   hwl run <commit> '<command>'   download chausima-mail at <commit> into ~/su on HEH-Live, then run <command> there
+#                                  e.g.  hwl run 787e9f1 'sudo bash ~/su/server/emergency/install.sh'
+#   hwl check                      check the key works (prints only "works" or why not)
+# The key: GitHub > Settings > Developer settings > Fine-grained tokens > Generate. Repository access: only
+# silocell/chausima-mail. Permissions: Contents: Read-only. Expiry: 90 days. Nothing else.
+# The key is kept in ~/.config/hwl/github-token (only you can read it) and sent only to api.github.com.
+set -euo pipefail
+KEYF="$HOME/.config/hwl/github-token"
+SSH=(ssh -i "$HOME/.ssh/heh-helper" opc@140.238.91.12)
+SSHT=(ssh -t -i "$HOME/.ssh/heh-helper" opc@140.238.91.12)
+REPO=silocell/chausima-mail
+
+key() { [ -s "$KEYF" ] || { echo "No GitHub key yet: run  hwl token"; exit 1; }; cat "$KEYF"; }
+
+case "${1:-}" in
+  token)
+    mkdir -p "$(dirname "$KEYF")"; chmod 700 "$(dirname "$KEYF")"
+    read -r -s -p "Paste the read-only GitHub key (it won't show), then Enter: " k; echo
+    [ -n "$k" ] || { echo "Nothing typed - unchanged."; exit 1; }
+    ( umask 077; printf '%s' "$k" > "$KEYF" ); unset k
+    "$0" check ;;
+  check)
+    c=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(key)" "https://api.github.com/repos/$REPO")
+    case "$c" in 200) echo "works";; 401) echo "GitHub says the key is wrong or expired: run  hwl token";;
+      404) echo "The key can't see $REPO: give it access to that repo";; *) echo "GitHub answered $c - try again";; esac ;;
+  run)
+    [ $# -ge 3 ] || { echo "usage: hwl run <commit> '<command>'"; exit 1; }
+    ref=$2; shift 2
+    [[ "$ref" =~ ^[0-9a-zA-Z._/-]{1,80}$ ]] || { echo "That doesn't look like a commit."; exit 1; }
+    t=$(mktemp); trap 'rm -f "$t"' EXIT
+    c=$(curl -sL -o "$t" -w '%{http_code}' -H "Authorization: Bearer $(key)" "https://api.github.com/repos/$REPO/tarball/$ref")
+    [ "$c" = 200 ] && gzip -t "$t" 2>/dev/null || { echo "Couldn't download $REPO at $ref (GitHub said $c). Try: hwl check"; exit 1; }
+    "${SSH[@]}" 'rm -rf ~/su && mkdir ~/su && tar xz -C ~/su --strip-components=1' < "$t"
+    echo "== chausima-mail $ref is on HEH-Live in ~/su"
+    "${SSHT[@]}" "$*" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac
