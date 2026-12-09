@@ -21,8 +21,17 @@ for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.
 echo "== stop the round 4 and 5 crawl jobs"
 # the sites rounds 4 and 5 started from, taken from their own scripts
 HOSTS=$(cat "$HERE/yacy-crawl4.sh" "$HERE/yacy-crawl5.sh" | grep -oE 'https://[a-z0-9.-]+' | sed 's#https://##' | sort -u)
-XML=$(y CrawlProfileEditor_p.xml)
-if echo "$XML" | grep -q "<handle>"; then
+# YaCy takes a minute or two after starting before its admin pages answer properly, so keep trying
+XML=""
+for i in $(seq 1 16); do
+  XML=$(curl -s --max-time 60 --digest -u "admin:$PW" http://127.0.0.1:8090/CrawlProfileEditor_p.xml)
+  echo "$XML" | grep -q "<crawlProfiles>" && break
+  [ "$i" = 1 ] && echo "waiting for YaCy to finish starting..."
+  sleep 15
+done
+if echo "$XML" | grep -q "<crawlProfiles>" && ! echo "$XML" | grep -q "<handle>"; then
+  echo "no crawl jobs running - nothing to stop"
+elif echo "$XML" | grep -q "<handle>"; then
   stopped=0
   # each profile: its handle and the address it started from
   while read -r handle start; do
@@ -40,7 +49,8 @@ for p in re.findall(r"<crawlProfile>(.*?)</crawlProfile>", x, re.S):
   echo "stopped $stopped crawl jobs"
   y CrawlProfileEditor_p.html -d deleteTerminatedProfiles=on >/dev/null
 else
-  echo "Couldn't read the crawl job list. Stop round 4/5 jobs by hand: YaCy admin > Crawler Monitor > Crawl Profiles > Terminate"
+  echo "YaCy answered: $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --digest -u "admin:$PW" http://127.0.0.1:8090/CrawlProfileEditor_p.xml) - couldn't read the crawl job list."
+  echo "Run this script again in a few minutes, or stop round 4/5 jobs by hand: YaCy admin > Crawler Monitor > Crawl Profiles > Terminate"
 fi
 
 echo "== gentle schedule"
