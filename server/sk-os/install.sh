@@ -59,8 +59,18 @@ FREE=$(df -BG --output=avail "$DATA" | tail -1 | tr -dc 0-9)
 status building "getting ready"
 # give the build the server: YaCy to its gentle speed while building (its own timers set it back later)
 [ -x /usr/local/bin/yacy-mode ] && /usr/local/bin/yacy-mode day >/dev/null 2>&1 || true
-docker run --rm --privileged tonistiigi/binfmt --install amd64 >/dev/null 2>&1 || true
-[ -e /proc/sys/fs/binfmt_misc/qemu-x86_64 ] || fail "couldn't set up PC (x86-64) emulation"
+# PC (x86-64) emulation: the kernel's binfmt_misc + QEMU. Three ways, until one works.
+emu_ok() { ls /proc/sys/fs/binfmt_misc/ 2>/dev/null | grep -q 'x86_64'; }
+[ -e /proc/sys/fs/binfmt_misc/register ] || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>&1 || true
+emu_ok || { echo "emulation: trying tonistiigi/binfmt"; docker run --rm --privileged tonistiigi/binfmt --install amd64 2>&1 | tail -3; }
+emu_ok || { echo "emulation: trying qemu-user-static from the package archive"
+  dnf install -y -q qemu-user-static 2>&1 | tail -2 || dnf install -y -q --enablerepo='*EPEL*' qemu-user-static 2>&1 | tail -2
+  systemctl restart systemd-binfmt 2>&1 | tail -1; }
+emu_ok || { echo "emulation: trying multiarch/qemu-user-static"; docker run --rm --privileged multiarch/qemu-user-static --reset -p yes 2>&1 | tail -3; }
+emu_ok || fail "couldn't set up PC (x86-64) emulation - see build.log on the server"
+echo "emulation: $(ls /proc/sys/fs/binfmt_misc/ | grep x86_64 | head -1) is on"
+# a quick check that a PC program really runs
+docker run --rm --platform linux/amd64 ubuntu:24.04 uname -m 2>&1 | tail -1 | grep -q x86_64 || fail "PC emulation is on, but a PC container didn't run - see build.log"
 [ -d /opt/sk-os/next ] && { rm -rf /opt/sk-os/src; mv /opt/sk-os/next /opt/sk-os/src; }
 rm -rf "$WORK" "$IN"; mkdir -p "$WORK" "$IN"
 run() { # phase
@@ -144,6 +154,10 @@ echo "status from outside: $(curl -s https://auth.chausima.com/sk-os/status.json
 
 if [ "${1:-}" != "--no-build" ]; then
   say "building now (in the background, high priority; several hours)"
+  systemctl reset-failed sk-os-build 2>/dev/null || true
   systemctl start --no-block sk-os-build
+  sleep 90
+  echo "status: $(tr -d '\n' < "$DATA/public/status.json" | head -c 300)"
+  echo "--- the build's log so far ---"; tail -15 "$DATA/build.log" 2>/dev/null
   echo "Watch it: https://auth.chausima.com/sk-os/status.json   (or: sudo journalctl -u sk-os-build -f)"
 fi
