@@ -1,0 +1,17 @@
+#!/bin/bash
+# "Full Windows" for SK OS: WinBoat runs a real copy of Windows quietly in the background (a virtual machine) and
+# shows its apps in their own windows on the SK OS desktop - for programs Wine can't run (new Office, Adobe).
+# Installed only when asked: it needs a lot of memory and disk, and a Windows licence of your own.
+zenity --question --width=520 --title="Full Windows (WinBoat)" --text="Some programs (new Microsoft Office, Adobe Photoshop) only run on real Windows.\n\nWinBoat runs a real Windows in the background and shows its apps in their own windows, next to your SK OS apps.\n\nYou need:\n  - 8 GB of memory or more (16 GB is better) and about 40 GB of free disk\n  - virtualisation turned on in your PC's firmware (Intel VT-x / AMD-V)\n  - a Windows licence of your own to activate Windows\n\nGames with kernel anti-cheat usually still refuse to run inside a virtual machine.\n\nInstall WinBoat now?" || exit 0
+grep -Eq 'vmx|svm' /proc/cpuinfo || { zenity --error --width=420 --text="Virtualisation is off (or not supported). Turn on Intel VT-x / AMD-V in your PC's firmware settings, then try again."; exit 1; }
+x-terminal-emulator -e bash -c '
+  set -e
+  echo "Installing Docker and FreeRDP (WinBoat uses them)..."
+  sudo apt-get update -q && sudo apt-get install -y docker.io docker-compose-v2 freerdp3-x11 || sudo apt-get install -y docker.io freerdp2-x11
+  sudo usermod -aG docker,kvm "$USER"
+  echo "Getting the newest WinBoat..."
+  url=$(wget -qO- https://api.github.com/repos/TibixDev/winboat/releases/latest | grep -o "https://[^\"]*amd64\.deb" | head -1)
+  [ -n "$url" ] || { echo "Couldn'"'"'t find WinBoat'"'"'s download - try again later."; read -p "Press Enter"; exit 1; }
+  wget -q --show-progress "$url" -O /tmp/winboat.deb && sudo apt-get install -y /tmp/winboat.deb && rm -f /tmp/winboat.deb
+  echo; echo "Done. Restart SK OS once (so Docker works for you), then open WinBoat from the menu."
+  read -p "Press Enter to close"'

@@ -15,7 +15,7 @@ theme='Arc-Dark'
 name='cinnamon'
 
 [org.cinnamon]
-favorite-apps=['firefox.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'sk-os-games.desktop', 'org.gnome.Software.desktop']
+favorite-apps=['firefox.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'sk-os-games.desktop', 'sk-design.desktop', 'org.gnome.Software.desktop']
 
 [org.gnome.desktop.interface]
 gtk-theme='Arc-Dark'

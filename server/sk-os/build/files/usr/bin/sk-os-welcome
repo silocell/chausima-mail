@@ -10,6 +10,8 @@ choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)
   exe "Apps from Windows, Android and Mac: how they run" \
   android "Set up Android apps" \
   bottles "Get Bottles (easy Windows apps)" \
+  fullwin "Full Windows for Office / Adobe (WinBoat)" \
+  design "Open SK Design" \
   games "Games: Steam, Epic, GOG (Windows games with Proton)" \
   drivers "Install graphics drivers (NVIDIA etc.)" \
   store "Get more apps (Software)" 2>/dev/null) || exit 0
@@ -18,6 +20,8 @@ case "$choice" in
   exe) zenity --info --width=480 --title="Apps from other systems" --text="Just double-click the file:\n\n.exe .msi - Windows programs (Wine)\n.apk - Android apps (Waydroid)\n.dmg .pkg - Mac apps (opened as a folder; Darling if installed - few work)\n.deb .rpm - Linux packages (installed)\n.AppImage - runs straight away\n.jar - Java programs\n\nWindows games: Steam with Proton, like SteamOS. Programs with anti-cheat or that need Windows drivers usually do not work." ;;
   android) sk-os-android & ;;
   bottles) sk-os-bottles & ;;
+  fullwin) sk-os-full-windows & ;;
+  design) sk-design & ;;
   games) sk-os-games & ;;
   drivers) gtk-launch sk-os-drivers & ;;
   store) gnome-software & ;;

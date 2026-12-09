@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SK Design
+Comment=Photo, vector, 3D and music apps from Chausima Design
+Exec=sk-design
+Icon=sk-design
+Categories=Graphics;AudioVideo;
+Terminal=false
+StartupWMClass=sk-design

@@ -50,6 +50,9 @@ req xorg xserver-xorg-video-all xserver-xorg-input-all libgl1-mesa-dri mesa-vulk
 opt arc-theme papirus-icon-theme dmz-cursor-theme xed gparted synaptic gnome-screenshot neofetch fastfetch timeshift \
   libreoffice-writer libreoffice-calc libreoffice-gtk3 vlc gimp
 
+say "SK Design (Chausima Design's apps in their own window)"
+opt python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+
 say "Firefox (from Mozilla, not a snap)"
 install -d -m 0755 /etc/apt/keyrings
 wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /etc/apt/keyrings/packages.mozilla.org.asc

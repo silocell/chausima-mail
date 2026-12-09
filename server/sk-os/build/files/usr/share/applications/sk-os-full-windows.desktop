@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Full Windows (WinBoat)
+Comment=Run apps that need real Windows (Office, Adobe) in their own windows
+Exec=sk-os-full-windows
+Icon=computer
+Categories=System;
+Terminal=false

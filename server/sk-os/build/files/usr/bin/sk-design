@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+# SK Design: Chausima Design's apps (photo, vector, 3D, music and more) in their own window on SK OS.
+import os, sys
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, WebKit2, GLib
+
+HOME_URL = "https://design.chausima.com/"
+data = os.path.join(GLib.get_user_data_dir(), "sk-design")
+cache = os.path.join(GLib.get_user_cache_dir(), "sk-design")
+ctx = WebKit2.WebContext.new_with_website_data_manager(WebKit2.WebsiteDataManager(base_data_directory=data, base_cache_directory=cache))
+ctx.get_cookie_manager().set_persistent_storage(os.path.join(data, "cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
+
+win = Gtk.Window(title="SK Design"); win.set_default_size(1280, 820); win.set_icon_name("sk-design")
+view = WebKit2.WebView.new_with_context(ctx)
+s = view.get_settings(); s.set_enable_webgl(True); s.set_enable_media_stream(True); s.set_enable_developer_extras(False)
+s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+view.connect("notify::title", lambda v, p: win.set_title((v.get_title() or "") + " - SK Design" if v.get_title() else "SK Design"))
+# links to other sites open in the normal browser; Design's own pages stay here
+def decide(v, decision, kind):
+    if kind in (WebKit2.PolicyDecisionType.NAVIGATION_ACTION, WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION):
+        uri = decision.get_navigation_action().get_request().get_uri()
+        if uri.startswith("http") and not any(h in uri for h in ("design.chausima.com", "design.civilinitiatives.org", "chausima.com/auth", "auth.chausima.com", "accounts.google.com", "login.microsoftonline.com")):
+            Gtk.show_uri_on_window(win, uri, Gtk.get_current_event_time()); decision.ignore(); return True
+    return False
+view.connect("decide-policy", decide)
+view.connect("permission-request", lambda v, req: (req.allow(), True)[1] if isinstance(req, WebKit2.UserMediaPermissionRequest) else False)
+view.load_uri(sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("https://design.") else HOME_URL)
+win.add(view); win.connect("destroy", Gtk.main_quit); win.show_all(); Gtk.main()
