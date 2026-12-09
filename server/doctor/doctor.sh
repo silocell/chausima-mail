@@ -18,12 +18,12 @@ echo; echo "### sleep mode / lockdown"
 /usr/local/bin/hwl-sleep now 2>/dev/null | head -3 || echo "(no hwl-sleep)"
 ls -l /var/lib/hwl-admin/lockdown* 2>/dev/null || echo "no lockdown file"
 echo; echo "### containers that are NOT running"
-docker ps -a --format '{{.Names}}\t{{.Status}}' | grep -v '\tUp ' || echo "(all running)"
+docker ps -a --format '{{.Names}}  {{.Status}}' | grep -vE '  Up ' || echo "(all running)"
 echo; echo "### containers running: $(docker ps -q | wc -l) of $(docker ps -aq | wc -l)"
 docker ps --format '{{.Names}}\t{{.Status}}' | sort | head -60
 echo; echo "### failed systemd services"
 systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' || true
-for u in caddy chausima-info-logger hwl-admin hwl-emergency hwl-apikeys hwl-search-grow chausima-id docker; do
+for u in caddy chausima-info-logger hwl-admin hwl-emergency hwl-api hwl-search-grow docker; do
   printf '%-24s %s\n' "$u" "$(systemctl is-active $u 2>/dev/null)"; done
 echo; echo "### websites (code, time)"
 for u in https://civilinitiatives.org/ https://chausima.com/ https://auth.chausima.com/ https://auth.chausima.com/auth/v1/health \
