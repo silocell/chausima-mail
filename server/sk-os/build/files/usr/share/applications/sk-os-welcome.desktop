@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to SK OS
+Comment=Getting started
+Exec=sk-os-welcome --show
+Icon=sk-os
+Categories=System;
+Terminal=false

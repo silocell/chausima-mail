@@ -1,0 +1,35 @@
+#!/bin/bash
+# SK OS "open anything": picks the right way to run an app file from another system, by its type.
+#   .exe .msi .bat .lnk  -> Wine (Windows)          .apk  -> Waydroid (Android)
+#   .dmg .pkg .app.zip   -> Darling, or opened as a folder (Mac)
+#   .deb -> installer    .rpm -> converted, then installed      .AppImage -> runs it
+#   .jar -> Java         .flatpakref/.flatpak -> Software        .sh/.run -> asks, then runs it in a terminal
+f="$1"; [ -n "$f" ] || { zenity --error --text="Nothing to open."; exit 1; }
+name="$(basename "$f")"; ext="${name##*.}"; ext="${ext,,}"
+ask() { zenity --question --width=440 --title="SK OS" --text="$1"; }
+info() { zenity --info --width=460 --title="SK OS" --text="$1"; }
+term() { x-terminal-emulator -e bash -c "$1; echo; read -p 'Press Enter to close'"; }
+case "$ext" in
+  exe|bat|cmd|com|lnk) exec wine start /unix "$f" ;;
+  msi) exec wine msiexec /i "$f" ;;
+  apk)
+    command -v waydroid >/dev/null || { info "Android apps need Waydroid, which isn't installed."; exit 1; }
+    [ -e /var/lib/waydroid/waydroid.cfg ] || { sk-os-android; exit 0; }
+    waydroid session start >/dev/null 2>&1 & sleep 6
+    waydroid app install "$f" && info "Installed $name - find it in the menu under Waydroid, or open Android apps." ;;
+  dmg|pkg)
+    if command -v darling >/dev/null && ask "$name is a Mac app.\n\nSK OS can try it with Darling (experimental: most Mac apps with windows don't work yet), or just open it to get the files out.\n\nTry running it with Darling?"; then
+      term "darling shell installer -pkg '$f' -target / 2>/dev/null || darling shell hdiutil attach '$f'"
+    else
+      out="$HOME/Mac files/${name%.*}"; mkdir -p "$out"
+      7z x -y -o"$out" "$f" >/dev/null 2>&1 || { dmg2img "$f" "/tmp/$$.img" >/dev/null 2>&1 && 7z x -y -o"$out" "/tmp/$$.img" >/dev/null 2>&1; rm -f "/tmp/$$.img"; }
+      xdg-open "$out"
+    fi ;;
+  deb) exec gdebi-gtk "$f" ;;
+  rpm) ask "$name is a Fedora/openSUSE package. Convert it with alien and install it?" && term "cd /tmp && sudo alien -i --scripts '$f'" ;;
+  appimage) chmod +x "$f" && exec "$f" ;;
+  jar) exec java -jar "$f" ;;
+  flatpakref|flatpak|flatpakrepo) exec gnome-software --local-filename="$f" ;;
+  sh|run|bin) ask "Run $name? Only run programs you trust - they can change anything on this computer." && { chmod +x "$f"; term "'$f'"; } ;;
+  *) xdg-open "$f" ;;
+esac

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install SK OS
+Comment=Put SK OS on this computer (or next to Windows)
+Exec=sudo -E calamares
+Icon=system-software-install
+Categories=System;
+Terminal=false
+NoDisplay=false

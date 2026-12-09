@@ -1,0 +1,8 @@
+#!/bin/bash
+# Sets up Waydroid (Android in a container) the first time, then opens it.
+if ! command -v waydroid >/dev/null; then zenity --error --text="Waydroid isn't installed on this SK OS."; exit 1; fi
+if [ ! -d /var/lib/waydroid/images ] && [ ! -e /var/lib/waydroid/waydroid.cfg ]; then
+  zenity --question --width=420 --text="Android needs to be downloaded once (about 1 GB). It works best when SK OS is installed, not from the USB stick.\n\nDownload it now?" || exit 0
+  x-terminal-emulator -e bash -c 'sudo waydroid init && sudo systemctl enable --now waydroid-container && echo && echo "Done - Android is ready." && read -p "Press Enter to close"'
+fi
+waydroid show-full-ui &

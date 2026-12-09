@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Games (Steam, Epic, GOG)
+Comment=Play Windows games with Proton, like SteamOS
+Exec=sk-os-games
+Icon=applications-games
+Categories=Game;
+Terminal=false

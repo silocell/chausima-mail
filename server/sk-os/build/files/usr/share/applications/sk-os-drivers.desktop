@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Graphics drivers
+Comment=Install the best drivers for this computer (NVIDIA and others)
+Exec=x-terminal-emulator -e bash -c "sudo ubuntu-drivers install; echo; echo 'Restart to use the new drivers.'; read -p 'Press Enter to close'"
+Icon=preferences-desktop-display
+Categories=System;Settings;
+Terminal=false

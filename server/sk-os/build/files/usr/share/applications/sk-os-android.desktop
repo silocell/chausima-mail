@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Android apps (set up)
+Comment=Get Android apps working with Waydroid (downloads Android, about 1 GB)
+Exec=sk-os-android
+Icon=android
+Categories=System;
+Terminal=false

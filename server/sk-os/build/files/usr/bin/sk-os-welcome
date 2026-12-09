@@ -1,0 +1,24 @@
+#!/bin/bash
+# SK OS's welcome window (once per user, or any time from the menu with --show)
+MARK="$HOME/.config/sk-os-welcomed"
+[ "$1" = "--show" ] || [ ! -e "$MARK" ] || exit 0
+mkdir -p "$HOME/.config"; touch "$MARK"
+choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)" --width=520 --height=400 \
+  --text="SK OS is Linux (Ubuntu inside) with a Windows-style desktop.\nWhat would you like to do?" \
+  --column="" --column="" --hide-column=1 --print-column=1 \
+  install "Install SK OS on this computer" \
+  exe "Apps from Windows, Android and Mac: how they run" \
+  android "Set up Android apps" \
+  bottles "Get Bottles (easy Windows apps)" \
+  games "Games: Steam, Epic, GOG (Windows games with Proton)" \
+  drivers "Install graphics drivers (NVIDIA etc.)" \
+  store "Get more apps (Software)" 2>/dev/null) || exit 0
+case "$choice" in
+  install) sudo -E calamares & ;;
+  exe) zenity --info --width=480 --title="Apps from other systems" --text="Just double-click the file:\n\n.exe .msi - Windows programs (Wine)\n.apk - Android apps (Waydroid)\n.dmg .pkg - Mac apps (opened as a folder; Darling if installed - few work)\n.deb .rpm - Linux packages (installed)\n.AppImage - runs straight away\n.jar - Java programs\n\nWindows games: Steam with Proton, like SteamOS. Programs with anti-cheat or that need Windows drivers usually do not work." ;;
+  android) sk-os-android & ;;
+  bottles) sk-os-bottles & ;;
+  games) sk-os-games & ;;
+  drivers) gtk-launch sk-os-drivers & ;;
+  store) gnome-software & ;;
+esac

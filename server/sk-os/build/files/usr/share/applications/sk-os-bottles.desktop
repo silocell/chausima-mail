@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bottles (Windows apps)
+Comment=Get Bottles, an easy way to run Windows programs (from Flathub)
+Exec=sk-os-bottles
+Icon=wine
+Categories=System;
+Terminal=false

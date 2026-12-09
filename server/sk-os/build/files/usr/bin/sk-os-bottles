@@ -1,0 +1,6 @@
+#!/bin/bash
+# Installs Bottles from Flathub (if needed) and opens it.
+if ! flatpak info com.usebottles.bottles >/dev/null 2>&1; then
+  x-terminal-emulator -e bash -c 'flatpak install -y --user flathub com.usebottles.bottles; read -p "Press Enter to close"'
+fi
+flatpak run com.usebottles.bottles &

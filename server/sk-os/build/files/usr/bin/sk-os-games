@@ -1,0 +1,11 @@
+#!/bin/bash
+# Game shop launchers for SK OS: Steam (Proton for Windows games), and Heroic (Epic, GOG, Amazon) / Lutris from Flathub.
+choice=$(zenity --list --title="Games on SK OS" --width=480 --height=320 --text="Windows games run with Proton, like on SteamOS.\nIn Steam: Settings > Compatibility > turn on Steam Play for all titles." \
+  --column="" --column="" --hide-column=1 --print-column=1 steam "Steam" heroic "Heroic (Epic Games, GOG, Amazon)" lutris "Lutris (everything else)" bottles "Bottles (Windows apps)" 2>/dev/null) || exit 0
+case "$choice" in
+  steam) exec steam ;;
+  heroic|lutris|bottles)
+    id=$( [ "$choice" = heroic ] && echo com.heroicgameslauncher.hgl || { [ "$choice" = lutris ] && echo net.lutris.Lutris || echo com.usebottles.bottles; })
+    flatpak info "$id" >/dev/null 2>&1 || x-terminal-emulator -e bash -c "flatpak install -y --user flathub $id; read -p 'Press Enter to close'"
+    exec flatpak run "$id" ;;
+esac

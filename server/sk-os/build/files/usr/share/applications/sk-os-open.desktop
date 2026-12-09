@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Open with SK OS
+Comment=Runs apps from Windows, Android, Mac and other Linux systems
+Exec=sk-os-open %f
+Icon=sk-os
+NoDisplay=true
+Terminal=false
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/x-bat;application/vnd.microsoft.portable-executable;application/vnd.android.package-archive;application/x-apple-diskimage;application/x-xar;application/vnd.debian.binary-package;application/x-rpm;application/x-redhat-package-manager;application/vnd.appimage;application/x-iso9660-appimage;application/x-java-archive;application/vnd.flatpak.ref;application/vnd.flatpak;application/x-shellscript;

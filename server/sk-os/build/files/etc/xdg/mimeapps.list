@@ -1,0 +1,18 @@
+[Default Applications]
+application/x-ms-dos-executable=sk-os-open.desktop
+application/x-msdownload=sk-os-open.desktop
+application/x-msi=sk-os-open.desktop
+application/x-ms-shortcut=sk-os-open.desktop
+application/x-bat=sk-os-open.desktop
+application/vnd.microsoft.portable-executable=sk-os-open.desktop
+application/vnd.android.package-archive=sk-os-open.desktop
+application/x-apple-diskimage=sk-os-open.desktop
+application/x-xar=sk-os-open.desktop
+application/vnd.debian.binary-package=sk-os-open.desktop
+application/x-rpm=sk-os-open.desktop
+application/x-redhat-package-manager=sk-os-open.desktop
+application/vnd.appimage=sk-os-open.desktop
+application/x-iso9660-appimage=sk-os-open.desktop
+application/x-java-archive=sk-os-open.desktop
+application/vnd.flatpak.ref=sk-os-open.desktop
+application/vnd.flatpak=sk-os-open.desktop

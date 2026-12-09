@@ -1,0 +1,31 @@
+---
+componentName: skos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,620px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+    productName:         "SK OS"
+    shortProductName:    "SK OS"
+    version:             "1.0"
+    shortVersion:        "1.0"
+    versionedName:       "SK OS 1.0"
+    shortVersionedName:  "SK OS 1.0"
+    bootloaderEntryName: "SK OS"
+    productUrl:          "https://github.com/silocell/sk-os"
+    supportUrl:          "https://github.com/silocell/sk-os/issues"
+    knownIssuesUrl:      "https://github.com/silocell/sk-os/blob/main/docs/KNOWN-ISSUES.md"
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+slideshow:               "show.qml"
+slideshowAPI:            2
+style:
+   SidebarBackground:        "#1c2a6b"
+   SidebarText:              "#ffffff"
+   SidebarTextCurrent:       "#ffd166"
+   SidebarBackgroundCurrent: "#2f7de1"

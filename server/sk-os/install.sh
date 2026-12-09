@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# SK OS on HEH-Live: builds the SK OS ISO here (overnight) and serves the download.
+#   sudo bash install.sh            set up, then build now (in the background, low priority)
+#   sudo bash install.sh --no-build set up only
+# The ISO is for PCs (x86-64). This server is ARM, so the build runs in a Docker container that imitates a PC
+# (QEMU): slow - several hours - so it runs at the lowest priority. Squashing (the slowest step) runs natively.
+# Download:  https://auth.chausima.com/sk-os/sk-os-latest-amd64.iso    progress: .../sk-os/status.json
+# The download page is chausima.com/os. Never reloads the firewall.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ -d /mnt/launchpad-data ]; then DATA=/mnt/launchpad-data/sk-os; else DATA=/srv/sk-os; fi
+say() { echo "== $*"; }
+
+say "files"
+mkdir -p /opt/sk-os "$DATA/public" "$DATA/work"
+rm -rf /opt/sk-os/src && mkdir -p /opt/sk-os/src && cp -a "$HERE/build" "$HERE/branding" /opt/sk-os/src/
+chmod 755 "$DATA" "$DATA/public"
+echo "data: $DATA ($(df -h --output=avail "$DATA" | tail -1 | tr -d ' ') free; a build needs about 30 GB)"
+command -v docker >/dev/null || { echo "Docker isn't installed"; exit 1; }
+command -v mksquashfs >/dev/null || dnf install -y -q squashfs-tools >/dev/null 2>&1 || yum install -y -q squashfs-tools >/dev/null 2>&1 || true
+command -v mksquashfs >/dev/null && echo "mksquashfs: $(mksquashfs -version 2>&1 | head -1)" || echo "mksquashfs: not available here - squashing will run in the (slow) PC container"
+
+say "the build command (sk-os-build)"
+cat > /usr/local/bin/sk-os-build <<'B'
+#!/usr/bin/env bash
+# Builds the SK OS ISO in an x86-64 Ubuntu container and publishes it. Run by sk-os-build.service.
+set -uo pipefail
+if [ -d /mnt/launchpad-data ]; then DATA=/mnt/launchpad-data/sk-os; else DATA=/srv/sk-os; fi
+PUB="$DATA/public"; WORK="$DATA/work"; IN="$DATA/incoming"; LOG="$DATA/build.log"
+VERSION="${SKOS_VERSION:-1.0-preview}"
+STARTED=$(date -u +%FT%TZ)
+status() { # state, stage
+  python3 - "$PUB/status.json" "$1" "$2" "$VERSION" "$STARTED" <<'P'
+import json, os, sys, time
+path, state, stage, version, started = sys.argv[1:]
+d = {"state": state, "stage": stage, "version": version, "started": started, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+pub = os.path.dirname(path)
+iso = os.path.join(pub, "sk-os-latest-amd64.iso")
+if os.path.exists(iso):
+    real = os.path.realpath(iso)
+    d["iso"] = os.path.basename(real); d["size"] = os.path.getsize(real)
+    try: d["sha256"] = open(real + ".sha256").read().split()[0]
+    except Exception: pass
+    d["built"] = time.strftime("%Y-%m-%d", time.gmtime(os.path.getmtime(real)))
+open(path + ".new", "w").write(json.dumps(d, indent=1)); os.replace(path + ".new", path)
+P
+}
+fail() { status failed "$1"; echo "FAILED: $1"; exit 1; }
+exec > >(tee "$LOG") 2>&1
+FREE=$(df -BG --output=avail "$DATA" | tail -1 | tr -dc 0-9)
+[ "${FREE:-0}" -ge 30 ] || fail "not enough disk space (${FREE} GB free, 30 needed)"
+status building "getting ready"
+docker run --rm --privileged tonistiigi/binfmt --install amd64 >/dev/null 2>&1 || true
+[ -e /proc/sys/fs/binfmt_misc/qemu-x86_64 ] || fail "couldn't set up PC (x86-64) emulation"
+rm -rf "$WORK" "$IN"; mkdir -p "$WORK" "$IN"
+run() { # phase
+  ( while sleep 30; do [ -f "$IN/.stage" ] && status building "$(cat "$IN/.stage")"; done ) & local w=$!
+  nice -n 19 ionice -c 3 docker run --rm --privileged --platform linux/amd64 --name sk-os-build \
+    -e SKOS_VERSION="$VERSION" -e SKOS_WORK=/work -e SKOS_OUT=/out -e SKOS_STATUS=/out/.stage -e SKOS_PHASE="$1" \
+    -v /opt/sk-os/src:/src:ro -v "$WORK":/work -v "$IN":/out ubuntu:24.04 bash /src/build/build.sh
+  local rc=$?; kill $w 2>/dev/null; return $rc
+}
+if command -v mksquashfs >/dev/null; then
+  run prepare || fail "building the system (see build.log on the server)"
+  status building "squashing the system (native)"
+  nice -n 19 ionice -c 3 mksquashfs "$WORK/chroot" "$WORK/image/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -quiet \
+    -wildcards -e boot/grub 'var/cache/apt/archives/*.deb' || fail "squashing"
+  rm -rf "$WORK/chroot"
+  run iso || fail "making the ISO"
+else
+  run all || fail "building (see build.log on the server)"
+fi
+ISO=$(ls "$IN"/*.iso 2>/dev/null | head -1); [ -n "$ISO" ] || fail "no ISO came out"
+mv "$ISO" "$ISO.sha256" "$PUB/" 2>/dev/null || mv "$ISO" "$PUB/"
+NAME=$(basename "$ISO")
+( cd "$PUB" && [ -f "$NAME.sha256" ] || sha256sum "$NAME" > "$NAME.sha256" )
+ln -sfn "$NAME" "$PUB/sk-os-latest-amd64.iso"; ln -sfn "$NAME.sha256" "$PUB/sk-os-latest-amd64.iso.sha256"
+# keep the newest two builds
+ls -t "$PUB"/sk-os-*-amd64.iso 2>/dev/null | grep -v latest | tail -n +3 | while read -r old; do rm -f "$old" "$old.sha256"; done
+rm -rf "$WORK" "$IN"
+status ready "done"
+echo "SK OS $VERSION is ready: $PUB/$NAME"
+B
+chmod 755 /usr/local/bin/sk-os-build
+cat > /etc/systemd/system/sk-os-build.service <<'U'
+[Unit]
+Description=Build the SK OS ISO (slow: imitates a PC on this ARM server)
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sk-os-build
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=16h
+U
+systemctl daemon-reload
+
+say "Caddy: https://auth.chausima.com/sk-os/ (the downloads only)"
+CF=/etc/caddy/Caddyfile
+cp $CF $CF.before-sk-os
+python3 - "$CF" "$DATA/public" <<'PY'
+import sys, re
+p, pub = sys.argv[1], sys.argv[2]; s = open(p).read()
+if "sk-os-route" in s:
+    print("Caddy: SK OS route already there"); sys.exit()
+m = re.search(r"(?m)^[ \t]*# sk-gallery-route", s) or re.search(r"(?m)^[ \t]*# chausima-search: only the JSON search answer from YaCy\n", s) or \
+    re.search(r"(?m)^[^\n#]*hehs-live\.duckdns\.org[^\n]*\{[ \t]*\n", s)
+if not m:
+    print("Caddy: couldn't find where auth.chausima.com is set up"); sys.exit(1)
+add = f"""\t# sk-os-route: SK OS downloads (built by sk-os-build)
+\thandle_path /sk-os/* {{
+\t\theader Access-Control-Allow-Origin "*"
+\t\t@status path /status.json
+\t\theader @status Cache-Control "no-store"
+\t\troot * {pub}
+\t\tfile_server
+\t}}
+"""
+pos = m.start() if "#" in m.group(0)[:20] else m.end()
+s = s[:pos] + add + s[pos:]
+open(p, "w").write(s); print("Caddy: SK OS route added")
+PY
+if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -R -t httpd_sys_content_t "$DATA/public" 2>/dev/null || true; fi
+if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
+else cp $CF.before-sk-os $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
+[ -f "$DATA/public/status.json" ] || echo '{"state": "waiting", "stage": "not built yet"}' > "$DATA/public/status.json"
+sleep 2
+echo "status from outside: $(curl -s https://auth.chausima.com/sk-os/status.json | tr -d '\n' | head -c 200)"
+
+if [ "${1:-}" != "--no-build" ]; then
+  say "building now (in the background, lowest priority; several hours)"
+  systemctl start --no-block sk-os-build
+  echo "Watch it: https://auth.chausima.com/sk-os/status.json   (or: sudo journalctl -u sk-os-build -f)"
+fi

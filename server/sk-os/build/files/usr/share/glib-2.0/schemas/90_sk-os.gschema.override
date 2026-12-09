@@ -1,0 +1,24 @@
+# SK OS defaults: dark Arc theme, Papirus icons, the SK OS wallpaper, a Windows-style bottom panel (Cinnamon's own)
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/sk-os/sk-os.png'
+picture-options='zoom'
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Arc-Dark'
+icon-theme='Papirus-Dark'
+cursor-theme='DMZ-White'
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Arc-Dark'
+
+[org.cinnamon.theme]
+name='cinnamon'
+
+[org.cinnamon]
+favorite-apps=['firefox.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'sk-os-games.desktop', 'org.gnome.Software.desktop']
+
+[org.gnome.desktop.interface]
+gtk-theme='Arc-Dark'
+icon-theme='Papirus-Dark'
+cursor-theme='DMZ-White'
+color-scheme='prefer-dark'
