@@ -15,7 +15,12 @@ say() { echo "== $*"; }
 
 say "files"
 mkdir -p /opt/sk-os "$DATA/public" "$DATA/work"
-rm -rf /opt/sk-os/src && mkdir -p /opt/sk-os/src && cp -a "$HERE/build" "$HERE/branding" /opt/sk-os/src/
+if systemctl is-active --quiet sk-os-build 2>/dev/null; then
+  echo "a build is running now: its files are left alone (the next build uses the new ones)"
+  rm -rf /opt/sk-os/next && mkdir -p /opt/sk-os/next && cp -a "$HERE/build" "$HERE/branding" /opt/sk-os/next/
+else
+  rm -rf /opt/sk-os/src && mkdir -p /opt/sk-os/src && cp -a "$HERE/build" "$HERE/branding" /opt/sk-os/src/
+fi
 chmod 755 "$DATA" "$DATA/public"
 echo "data: $DATA ($(df -h --output=avail "$DATA" | tail -1 | tr -d ' ') free; a build needs about 30 GB)"
 command -v docker >/dev/null || { echo "Docker isn't installed"; exit 1; }
@@ -56,6 +61,7 @@ status building "getting ready"
 [ -x /usr/local/bin/yacy-mode ] && /usr/local/bin/yacy-mode day >/dev/null 2>&1 || true
 docker run --rm --privileged tonistiigi/binfmt --install amd64 >/dev/null 2>&1 || true
 [ -e /proc/sys/fs/binfmt_misc/qemu-x86_64 ] || fail "couldn't set up PC (x86-64) emulation"
+[ -d /opt/sk-os/next ] && { rm -rf /opt/sk-os/src; mv /opt/sk-os/next /opt/sk-os/src; }
 rm -rf "$WORK" "$IN"; mkdir -p "$WORK" "$IN"
 run() { # phase
   ( while sleep 30; do [ -f "$IN/.stage" ] && status building "$(cat "$IN/.stage")"; done ) & local w=$!
@@ -107,8 +113,8 @@ cp $CF $CF.before-sk-os
 python3 - "$CF" "$DATA/public" <<'PY'
 import sys, re
 p, pub = sys.argv[1], sys.argv[2]; s = open(p).read()
-if "sk-os-route" in s:
-    print("Caddy: SK OS route already there"); sys.exit()
+# an older SK OS route is replaced (re-running the installer updates it)
+s = re.sub(r"\t# sk-os-route:.*?\n\t}\n", "", s, flags=re.S)
 m = re.search(r"(?m)^[ \t]*# sk-gallery-route", s) or re.search(r"(?m)^[ \t]*# chausima-search: only the JSON search answer from YaCy\n", s) or \
     re.search(r"(?m)^[^\n#]*hehs-live\.duckdns\.org[^\n]*\{[ \t]*\n", s)
 if not m:
@@ -118,6 +124,9 @@ add = f"""\t# sk-os-route: SK OS downloads (built by sk-os-build)
 \t\theader Access-Control-Allow-Origin "*"
 \t\t@status path /status.json
 \t\theader @status Cache-Control "no-store"
+\t\t@iso path *.iso *.sha256
+\t\theader @iso Content-Disposition "attachment"
+\t\theader @iso Content-Type "application/octet-stream"
 \t\troot * {pub}
 \t\tfile_server
 \t}}
