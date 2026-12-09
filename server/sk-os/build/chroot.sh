@@ -47,7 +47,7 @@ req xorg xserver-xorg-video-all xserver-xorg-input-all libgl1-mesa-dri mesa-vulk
   network-manager-gnome blueman pipewire pipewire-pulse wireplumber pavucontrol \
   fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fonts-liberation2 \
   xdg-user-dirs xdg-utils zenity policykit-1 gvfs-backends udisks2 cups system-config-printer
-opt arc-theme papirus-icon-theme dmz-cursor-theme xed gparted synaptic gnome-screenshot neofetch fastfetch \
+opt arc-theme papirus-icon-theme dmz-cursor-theme xed gparted synaptic gnome-screenshot neofetch fastfetch timeshift \
   libreoffice-writer libreoffice-calc libreoffice-gtk3 vlc gimp
 
 say "Firefox (from Mozilla, not a snap)"
