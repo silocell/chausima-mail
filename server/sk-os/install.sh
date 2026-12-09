@@ -58,7 +58,7 @@ if os.path.exists(iso):
 open(path + ".new", "w").write(json.dumps(d, indent=1)); os.replace(path + ".new", path)
 P
 }
-fail() { status failed "$1"; echo "FAILED: $1"; exit 1; }
+fail() { status failed "$1"; echo "FAILED: $1"; sleep 1; tail -60 "$LOG" | sed -E 's#/mnt/[^ ]*#<data>#g' > "$PUB/last-error.txt"; exit 1; }
 exec > >(tee "$LOG") 2>&1
 FREE=$(df -BG --output=avail "$DATA" | tail -1 | tr -dc 0-9)
 [ "${FREE:-0}" -ge 30 ] || fail "not enough disk space (${FREE} GB free, 30 needed)"
@@ -78,12 +78,23 @@ echo "emulation: $(ls /proc/sys/fs/binfmt_misc/ | grep x86_64 | head -1) is on"
 # a quick check that a PC program really runs
 docker run --rm --platform linux/amd64 ubuntu:24.04 uname -m 2>&1 | tail -1 | grep -q x86_64 || fail "PC emulation is on, but a PC container didn't run - see build.log"
 [ -d /opt/sk-os/next ] && { rm -rf /opt/sk-os/src; mv /opt/sk-os/next /opt/sk-os/src; }
+rm -f "$PUB/last-error.txt"
+# SELinux (Oracle Linux) only lets a container write to folders labelled for it: ":Z" does that
+VOL=""; docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q selinux && VOL=",Z"
+echo "SELinux labels for the container: ${VOL:-not needed}"
+mountpoint -q "$WORK" && umount "$WORK" 2>/dev/null || true
 rm -rf "$WORK" "$IN"; mkdir -p "$WORK" "$IN"
+# the build makes device files and runs programs in its folder: if the data disk forbids that (nodev/noexec),
+# build inside a 45 GB disk image on it instead (sparse: only uses what's written; deleted afterwards)
+if findmnt -no OPTIONS -T "$DATA" | grep -qE '(^|,)(nodev|noexec)(,|$)'; then
+  echo "data disk is nodev/noexec: building inside a disk image"
+  rm -f "$DATA/work.img"; truncate -s 45G "$DATA/work.img" && mkfs.ext4 -q -F "$DATA/work.img" && mount -o loop "$DATA/work.img" "$WORK" || fail "couldn't make the build disk"
+fi
 run() { # phase
   ( while sleep 30; do [ -f "$IN/.stage" ] && status building "$(cat "$IN/.stage")"; done ) & local w=$!
   docker run --rm --privileged --platform linux/amd64 --name sk-os-build --cpu-shares 4096 \
     -e SKOS_VERSION="$VERSION" -e SKOS_WORK=/work -e SKOS_OUT=/out -e SKOS_STATUS=/out/.stage -e SKOS_PHASE="$1" \
-    -v /opt/sk-os/src:/src:ro -v "$WORK":/work -v "$IN":/out ubuntu:24.04 bash /src/build/build.sh
+    -v /opt/sk-os/src:/src:ro$VOL -v "$WORK":/work${VOL/,/:} -v "$IN":/out${VOL/,/:} ubuntu:24.04 bash /src/build/build.sh
   local rc=$?; kill $w 2>/dev/null; return $rc
 }
 if command -v mksquashfs >/dev/null; then
@@ -103,6 +114,7 @@ NAME=$(basename "$ISO")
 ln -sfn "$NAME" "$PUB/sk-os-latest-amd64.iso"; ln -sfn "$NAME.sha256" "$PUB/sk-os-latest-amd64.iso.sha256"
 # keep the newest two builds
 ls -t "$PUB"/sk-os-*-amd64.iso 2>/dev/null | grep -v latest | tail -n +3 | while read -r old; do rm -f "$old" "$old.sha256"; done
+mountpoint -q "$WORK" && umount "$WORK"; rm -f "$DATA/work.img"
 rm -rf "$WORK" "$IN"
 status ready "done"
 echo "SK OS $VERSION is ready: $PUB/$NAME"
@@ -166,17 +178,8 @@ if [ "${1:-}" != "--no-build" ]; then
     echo '{"state": "building", "stage": "getting ready"}' > "$DATA/public/status.json"
     systemctl start --no-block sk-os-build
   fi
-  # wait just long enough to see it get going (or fail at once), then hand back
-  for i in $(seq 1 12); do sleep 5; grep -q '"state": "failed"' "$DATA/public/status.json" && break
-    grep -q '"stage": "getting ready"' "$DATA/public/status.json" || { [ "$i" -gt 2 ] && break; }; done
-  if grep -q '"state": "failed"' "$DATA/public/status.json"; then
-    echo "BUILD FAILED: $(python3 -c "import json;print(json.load(open('$DATA/public/status.json'))['stage'])")"
-    echo "--- the end of its log ---"; tail -12 "$DATA/build.log" 2>/dev/null
-  else
-    ETA=$(python3 -c "import json,datetime,zoneinfo;e=json.load(open('$DATA/public/status.json')).get('eta');print(datetime.datetime.fromisoformat(e.replace('Z','+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/London')).strftime('%H:%M') if e else '')" 2>/dev/null)
-    [ -n "$ETA" ] || ETA=$(TZ=Europe/London date -d "+4 hours" +%H:%M)
-    echo
-    echo "SK OS IS BUILDING. It runs on the server by itself - you can close this now."
-    echo "Expected to be done around $ETA (UK time). Progress: chausima.com/os  (or auth.chausima.com/sk-os/status.json)"
-  fi
+  [ -f "$DATA/public/last-error.txt" ] && { echo "(the last build failed - the end of its log:)"; tail -8 "$DATA/public/last-error.txt"; }
+  echo
+  echo "SK OS IS BUILDING on the server - you can close this now."
+  echo "Progress and the expected finish time: chausima.com/os"
 fi
