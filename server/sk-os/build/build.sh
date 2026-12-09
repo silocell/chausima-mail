@@ -37,6 +37,7 @@ rsvg-convert -w 1920 -h 1080 "$HERE/branding/wallpaper.svg" -o "$CH/usr/share/ba
 rsvg-convert -w 256 "$HERE/branding/logo.svg" -o "$CH/usr/share/pixmaps/sk-os.png"
 cp "$CH/usr/share/pixmaps/sk-os.png" "$CH/usr/share/icons/hicolor/256x256/apps/sk-os.png"
 cp "$CH/usr/share/pixmaps/sk-os.png" "$CH/usr/share/icons/hicolor/256x256/apps/sk-design.png"
+cp "$CH/usr/share/pixmaps/sk-os.png" "$CH/usr/share/icons/hicolor/256x256/apps/sk-machines.png"
 cp "$HERE/branding/logo.svg" "$CH/usr/share/sk-os/logo.svg"
 rsvg-convert -w 210 "$HERE/branding/splash.svg" -o "$CH/usr/share/sk-os/splash.png"
 echo "$VERSION" > "$CH/usr/share/sk-os/version"

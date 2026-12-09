@@ -103,7 +103,7 @@ if wget -q https://repo.waydro.id/waydroid.gpg -O /usr/share/keyrings/waydroid.g
 else echo "  - waydroid repository not reachable (skipped)"; fi
 
 say "virtual machines: Virtual Machine Manager (QEMU/KVM); WinBoat (Windows apps from a real Windows, in their own windows)"
-opt virt-manager qemu-system-x86 libvirt-daemon-system ovmf docker.io docker-compose-v2 freerdp3-x11 linux-headers-generic-hwe-24.04
+opt qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools virt-manager gnome-boxes libvirt-daemon-system docker.io docker-compose-v2 freerdp3-x11 linux-headers-generic-hwe-24.04
 WINBOAT=$(wget -qO- https://api.github.com/repos/TibixDev/winboat/releases/latest | grep -o 'https://[^"]*amd64\.deb' | head -1 || true)
 if [ -n "$WINBOAT" ] && wget -q "$WINBOAT" -O /tmp/winboat.deb && $APT install /tmp/winboat.deb >/dev/null 2>&1; then echo "  + winboat"
 else echo "  - winboat not installed (no release found): the Full Windows helper installs it when asked"; fi

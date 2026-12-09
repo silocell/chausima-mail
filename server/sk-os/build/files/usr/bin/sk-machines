@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""SK Machines: virtual machines for SK OS, in the style of VMware Workstation.
+Runs other operating systems (Windows 11, Windows 10, Linux, ...) in a window, using QEMU with KVM (the fast,
+built-in virtualisation of Linux). Each machine lives in ~/SK Machines/<name>/ (machine.json, disk.qcow2, and for
+Windows 11 its own UEFI variables and TPM). Snapshots are kept inside the disk file.
+(c) 2026 Chausima Systems. All rights reserved."""
+import json, os, re, shutil, signal, socket, subprocess, threading, time
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Gio
+
+HOME = os.path.join(os.path.expanduser("~"), "SK Machines")
+OVMF_DIRS = ["/usr/share/OVMF", "/usr/share/ovmf", "/usr/share/edk2/ovmf"]
+PRESETS = {  # name: (memory MB, cpus, disk GB, uefi, tpm, secure boot)
+    "Windows 11": (8192, 4, 80, True, True, True),
+    "Windows 10": (4096, 2, 64, True, False, False),
+    "Linux": (4096, 2, 32, True, False, False),
+    "Other": (2048, 2, 20, False, False, False),
+}
+
+
+def host_mem_mb():
+    try:
+        return int(re.search(r"MemTotal:\s+(\d+)", open("/proc/meminfo").read()).group(1)) // 1024
+    except Exception:
+        return 4096
+
+
+def find_ovmf(secure):
+    names = (["OVMF_CODE_4M.secboot.fd", "OVMF_CODE.secboot.fd"] if secure else []) + ["OVMF_CODE_4M.fd", "OVMF_CODE.fd"]
+    for d in OVMF_DIRS:
+        for n in names:
+            code = os.path.join(d, n)
+            if os.path.exists(code):
+                vars_ = os.path.join(d, ("OVMF_VARS_4M.ms.fd" if secure and "4M" in n else "OVMF_VARS_4M.fd" if "4M" in n else "OVMF_VARS.fd"))
+                if not os.path.exists(vars_):
+                    vars_ = os.path.join(d, "OVMF_VARS_4M.fd" if "4M" in n else "OVMF_VARS.fd")
+                return code, vars_
+    return None, None
+
+
+class Machine:
+    def __init__(self, folder):
+        self.dir = folder
+        self.cfg = json.load(open(os.path.join(folder, "machine.json")))
+        self.proc = None
+
+    name = property(lambda s: s.cfg["name"])
+    disk = property(lambda s: os.path.join(s.dir, "disk.qcow2"))
+    qmp_path = property(lambda s: os.path.join(s.dir, "qmp.sock"))
+
+    def save(self):
+        json.dump(self.cfg, open(os.path.join(self.dir, "machine.json"), "w"), indent=1)
+
+    @staticmethod
+    def create(name, kind, iso, mem, cpus, disk_gb):
+        safe = re.sub(r"[^\w .-]", "", name).strip() or "Machine"
+        folder = os.path.join(HOME, safe)
+        n = 2
+        while os.path.exists(folder):
+            folder = os.path.join(HOME, f"{safe} {n}"); n += 1
+        os.makedirs(folder)
+        _, _, _, uefi, tpm, sb = PRESETS.get(kind, PRESETS["Other"])
+        cfg = {"name": os.path.basename(folder), "kind": kind, "iso": iso or "", "memory": mem, "cpus": cpus, "uefi": uefi,
+               "tpm": tpm, "secure_boot": sb, "network": True, "gl": True, "created": time.strftime("%Y-%m-%d")}
+        json.dump(cfg, open(os.path.join(folder, "machine.json"), "w"), indent=1)
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", os.path.join(folder, "disk.qcow2"), f"{disk_gb}G"], check=True)
+        if uefi:
+            _, vars_ = find_ovmf(sb)
+            if vars_:
+                shutil.copy(vars_, os.path.join(folder, "uefi-vars.fd"))
+        return Machine(folder)
+
+    # ---- running ----
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def command(self):
+        c = self.cfg
+        kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+        cmd = ["qemu-system-x86_64", "-name", c["name"], "-m", str(c["memory"]), "-smp", str(c["cpus"]),
+               "-machine", "q35" + (",accel=kvm" if kvm else ""), "-cpu", "host" if kvm else "max",
+               "-drive", f"file={self.disk},if=virtio,cache=writeback,discard=unmap",
+               "-device", "qemu-xhci", "-device", "usb-tablet", "-audiodev", "pipewire,id=snd" if shutil.which("pipewire") else "pa,id=snd",
+               "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
+               "-qmp", f"unix:{self.qmp_path},server,nowait", "-rtc", "base=localtime" if c["kind"].startswith("Windows") else "base=utc"]
+        if c.get("gl", True):
+            cmd += ["-device", "virtio-vga-gl", "-display", "gtk,gl=on,show-cursor=on,zoom-to-fit=on"]
+        else:
+            cmd += ["-vga", "std", "-display", "gtk,zoom-to-fit=on"]
+        if c["kind"].startswith("Windows"):
+            # Windows has no virtio drivers until they're installed: use a SATA disk and an Intel network card
+            cmd[cmd.index("-drive") + 1] = f"file={self.disk},if=none,id=d0,cache=writeback,discard=unmap"
+            cmd += ["-device", "ahci,id=ahci", "-device", "ide-hd,drive=d0,bus=ahci.0"]
+        cmd += ["-nic", ("user,model=e1000e" if c["kind"].startswith("Windows") else "user,model=virtio-net-pci") if c.get("network", True) else "none"]
+        if c.get("iso") and os.path.exists(c["iso"]):
+            cmd += ["-drive", f"file={c['iso']},media=cdrom,readonly=on", "-boot", "order=cd,menu=on"]
+        if c.get("uefi"):
+            code, _ = find_ovmf(c.get("secure_boot"))
+            vars_ = os.path.join(self.dir, "uefi-vars.fd")
+            if code and os.path.exists(vars_):
+                cmd += ["-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={vars_}"]
+                if c.get("secure_boot"):
+                    cmd[cmd.index("-machine") + 1] += ",smm=on"
+                    cmd += ["-global", "driver=cfi.pflash01,property=secure,value=on"]
+        if c.get("tpm") and shutil.which("swtpm"):
+            tpmdir = os.path.join(self.dir, "tpm"); os.makedirs(tpmdir, exist_ok=True)
+            sock = os.path.join(self.dir, "tpm.sock")
+            subprocess.Popen(["swtpm", "socket", "--tpmstate", f"dir={tpmdir}", "--ctrl", f"type=unixio,path={sock}",
+                              "--tpm2", "--terminate"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for _ in range(30):
+                if os.path.exists(sock):
+                    break
+                time.sleep(0.1)
+            cmd += ["-chardev", f"socket,id=chrtpm,path={sock}", "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]
+        return cmd
+
+    def start(self):
+        if self.running():
+            return
+        try:
+            os.unlink(self.qmp_path)
+        except FileNotFoundError:
+            pass
+        self.log = open(os.path.join(self.dir, "last-run.log"), "w")
+        self.proc = subprocess.Popen(self.command(), stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def qmp(self, command, args=None):
+        """Send one QMP command to the running machine; returns its answer (dict) or None."""
+        try:
+            s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(self.qmp_path)
+            f = s.makefile("rw")
+            f.readline()
+            f.write(json.dumps({"execute": "qmp_capabilities"}) + "\n"); f.flush(); f.readline()
+            msg = {"execute": command}
+            if args:
+                msg["arguments"] = args
+            f.write(json.dumps(msg) + "\n"); f.flush()
+            while True:
+                line = json.loads(f.readline())
+                if "return" in line or "error" in line:
+                    s.close(); return line
+        except Exception:
+            return None
+
+    def shutdown(self):
+        self.qmp("system_powerdown")
+
+    def force_off(self):
+        if self.running():
+            self.qmp("quit") or os.killpg(self.proc.pid, signal.SIGKILL)
+
+    def pause(self, yes):
+        self.qmp("stop" if yes else "cont")
+
+    def paused(self):
+        r = self.qmp("query-status")
+        return bool(r and r.get("return", {}).get("status") == "paused")
+
+    # ---- snapshots (inside the disk file; taken while the machine is off) ----
+    def snapshots(self):
+        try:
+            out = json.loads(subprocess.run(["qemu-img", "info", "--output=json", "-U", self.disk], capture_output=True, text=True).stdout)
+            return [(s["name"], time.strftime("%Y-%m-%d %H:%M", time.localtime(s.get("date-sec", 0)))) for s in out.get("snapshots", [])]
+        except Exception:
+            return []
+
+    def snapshot(self, action, name):
+        flag = {"take": "-c", "restore": "-a", "delete": "-d"}[action]
+        return subprocess.run(["qemu-img", "snapshot", flag, name, self.disk], capture_output=True, text=True)
+
+    def disk_used(self):
+        try:
+            return os.stat(self.disk).st_blocks * 512
+        except OSError:
+            return 0
+
+
+def gb(n):
+    return f"{n / 1073741824:.1f} GB"
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="com.chausima.skmachines", flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.machines = []
+
+    def do_activate(self):
+        os.makedirs(HOME, exist_ok=True)
+        self.win = Gtk.ApplicationWindow(application=self, title="SK Machines")
+        self.win.set_default_size(920, 560); self.win.set_icon_name("sk-machines")
+        hb = Gtk.HeaderBar(show_close_button=True, title="SK Machines", subtitle="Virtual machines")
+        new = Gtk.Button(label="New machine"); new.get_style_context().add_class("suggested-action"); new.connect("clicked", self.new_machine)
+        hb.pack_start(new)
+        folder = Gtk.Button.new_from_icon_name("folder-open-symbolic", Gtk.IconSize.BUTTON); folder.set_tooltip_text("Open the machines folder")
+        folder.connect("clicked", lambda b: Gio.AppInfo.launch_default_for_uri("file://" + HOME, None)); hb.pack_end(folder)
+        self.win.set_titlebar(hb)
+        paned = Gtk.Paned(); self.win.add(paned)
+        self.listbox = Gtk.ListBox(); self.listbox.connect("row-selected", lambda lb, r: self.show_details())
+        sw = Gtk.ScrolledWindow(); sw.set_size_request(280, -1); sw.add(self.listbox); paned.pack1(sw, False, False)
+        self.details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=20); paned.pack2(self.details, True, False)
+        self.win.show_all()
+        if not os.access("/dev/kvm", os.R_OK | os.W_OK):
+            self.message("Virtualisation is off", "Machines will run, but very slowly. Turn on Intel VT-x / AMD-V in your PC's firmware settings "
+                         "(and make sure you're in the kvm group), then restart.")
+        self.reload()
+        GLib.timeout_add_seconds(2, self.tick)
+
+    def reload(self, select=None):
+        keep = {m.dir: m for m in self.machines}
+        self.machines = []
+        for d in sorted(os.listdir(HOME)):
+            p = os.path.join(HOME, d)
+            if os.path.exists(os.path.join(p, "machine.json")):
+                self.machines.append(keep.get(p) or Machine(p))
+        for r in self.listbox.get_children():
+            self.listbox.remove(r)
+        for m in self.machines:
+            row = Gtk.ListBoxRow(); box = Gtk.Box(spacing=10, margin=10)
+            icon = Gtk.Image.new_from_icon_name("computer" if m.cfg["kind"].startswith("Windows") else "utilities-terminal", Gtk.IconSize.DND)
+            lab = Gtk.Label(xalign=0); lab.set_markup(f"<b>{GLib.markup_escape_text(m.name)}</b>\n<small>{m.cfg['kind']} · "
+                                                     f"{'running' if m.running() else 'off'}</small>")
+            box.pack_start(icon, False, False, 0); box.pack_start(lab, True, True, 0); row.add(box); row.machine = m
+            self.listbox.add(row)
+        if not self.machines:
+            row = Gtk.ListBoxRow(selectable=False); row.add(Gtk.Label(label="No machines yet.\nPress New machine.", margin=30)); self.listbox.add(row)
+        self.listbox.show_all()
+        for r in self.listbox.get_children():
+            if getattr(r, "machine", None) and (select is None or r.machine.dir == select):
+                self.listbox.select_row(r); break
+        self.show_details()
+
+    def current(self):
+        r = self.listbox.get_selected_row()
+        return getattr(r, "machine", None) if r else None
+
+    def tick(self):
+        m = self.current()
+        if m and getattr(self, "_shown_state", None) != (m.dir, m.running()):
+            self.reload(m.dir)
+        return True
+
+    def show_details(self):
+        for c in self.details.get_children():
+            self.details.remove(c)
+        m = self.current()
+        if not m:
+            self.details.pack_start(Gtk.Label(label="Pick a machine, or make a new one."), True, True, 0); self.details.show_all(); return
+        self._shown_state = (m.dir, m.running())
+        c = m.cfg
+        t = Gtk.Label(xalign=0); t.set_markup(f"<span size='x-large' weight='bold'>{GLib.markup_escape_text(m.name)}</span>")
+        self.details.pack_start(t, False, False, 0)
+        info = (f"{c['kind']}   ·   {c['memory'] // 1024 if c['memory'] >= 1024 else c['memory']} {'GB' if c['memory'] >= 1024 else 'MB'} memory   ·   "
+                f"{c['cpus']} processors   ·   disk uses {gb(m.disk_used())}\n"
+                f"{'UEFI' if c.get('uefi') else 'BIOS'}{' + Secure Boot' if c.get('secure_boot') else ''}{' + TPM 2.0' if c.get('tpm') else ''}"
+                f"   ·   network {'on' if c.get('network', True) else 'off'}   ·   3D {'on' if c.get('gl', True) else 'off'}\n"
+                f"Install disc: {os.path.basename(c['iso']) if c.get('iso') else 'none'}")
+        self.details.pack_start(Gtk.Label(label=info, xalign=0), False, False, 0)
+        row = Gtk.Box(spacing=8)
+        def btn(label, fn, style=None, sensitive=True):
+            b = Gtk.Button(label=label); b.connect("clicked", lambda _b: fn()); b.set_sensitive(sensitive)
+            if style:
+                b.get_style_context().add_class(style)
+            row.pack_start(b, False, False, 0)
+        run = m.running()
+        btn("Start", lambda: (m.start(), GLib.timeout_add(800, lambda: self.reload(m.dir) and False)), "suggested-action", not run)
+        btn("Shut down", m.shutdown, None, run)
+        btn("Pause" if not (run and m.paused()) else "Resume", lambda: (m.pause(not m.paused()), self.reload(m.dir)), None, run)
+        btn("Force off", lambda: (m.force_off(), GLib.timeout_add(800, lambda: self.reload(m.dir) and False)), "destructive-action", run)
+        self.details.pack_start(row, False, False, 0)
+        row2 = Gtk.Box(spacing=8); row = row2
+        btn("Settings", lambda: self.settings(m), None, not run)
+        btn("Install disc...", lambda: self.pick_iso(m), None, not run)
+        btn("Snapshots", lambda: self.snapshots(m))
+        btn("Delete", lambda: self.delete(m), "destructive-action", not run)
+        self.details.pack_start(row2, False, False, 0)
+        tip = Gtk.Label(xalign=0, wrap=True)
+        tip.set_markup("<small>Click inside the machine's window to use it; press <b>Ctrl+Alt+G</b> to get the mouse back. "
+                       "Windows 11 installs need its ISO from Microsoft. Snapshots save the whole machine, so take one before trying something risky.</small>")
+        self.details.pack_end(tip, False, False, 0)
+        self.details.show_all()
+
+    # ---- dialogs ----
+    def message(self, title, text):
+        d = Gtk.MessageDialog(transient_for=self.win, modal=True, message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.OK, text=title)
+        d.format_secondary_text(text); d.run(); d.destroy()
+
+    def file_iso(self, parent):
+        fc = Gtk.FileChooserDialog(title="Choose an install disc (.iso)", transient_for=parent, action=Gtk.FileChooserAction.OPEN)
+        fc.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
+        f = Gtk.FileFilter(); f.set_name("Disc images"); f.add_pattern("*.iso"); f.add_pattern("*.ISO"); f.add_pattern("*.img"); fc.add_filter(f)
+        fc.set_current_folder(os.path.expanduser("~/Downloads"))
+        path = fc.get_filename() if fc.run() == Gtk.ResponseType.OK else None
+        fc.destroy(); return path
+
+    def new_machine(self, *_):
+        d = Gtk.Dialog(title="New machine", transient_for=self.win, modal=True)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Create", Gtk.ResponseType.OK)
+        g = Gtk.Grid(column_spacing=12, row_spacing=10, margin=16); d.get_content_area().add(g)
+        name = Gtk.Entry(text="Windows 11")
+        kind = Gtk.ComboBoxText()
+        for k in PRESETS:
+            kind.append_text(k)
+        kind.set_active(0)
+        cap = max(1024, host_mem_mb() - 2048)
+        mem = Gtk.SpinButton.new_with_range(1, max(1, cap // 1024), 1)
+        cpus = Gtk.SpinButton.new_with_range(1, os.cpu_count() or 2, 1)
+        disk = Gtk.SpinButton.new_with_range(8, 2000, 4)
+        iso = {"path": None}
+        isobtn = Gtk.Button(label="Choose .iso...")
+        def pick(_b):
+            p = self.file_iso(d)
+            if p:
+                iso["path"] = p; isobtn.set_label(os.path.basename(p))
+                low = os.path.basename(p).lower()
+                guess = "Windows 11" if "win11" in low or "windows 11" in low else "Windows 10" if "win10" in low else "Linux" if any(x in low for x in ("ubuntu", "mint", "debian", "fedora", "arch", "sk-os", "linux")) else None
+                if guess:
+                    kind.set_active(list(PRESETS).index(guess))
+                if name.get_text() in PRESETS:
+                    name.set_text(re.sub(r"\.(iso|img)$", "", os.path.basename(p), flags=re.I)[:40])
+        isobtn.connect("clicked", pick)
+        def preset(_c):
+            m_, c_, d_, *_r = PRESETS[kind.get_active_text()]
+            mem.set_value(min(m_ // 1024, max(1, cap // 1024))); cpus.set_value(min(c_, os.cpu_count() or 2)); disk.set_value(d_)
+            if name.get_text() in PRESETS:
+                name.set_text(kind.get_active_text())
+        kind.connect("changed", preset); preset(None)
+        note = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
+        note.set_markup("<small>Windows 11 gets UEFI, Secure Boot and a TPM 2.0 automatically. Get Windows from "
+                        "<a href='https://www.microsoft.com/software-download/windows11'>Microsoft's download page</a>; you'll need your own licence to activate it.</small>")
+        for i, (label, w) in enumerate([("Name", name), ("System", kind), ("Install disc", isobtn), ("Memory (GB)", mem),
+                                        ("Processors", cpus), ("Disk (GB, grows as needed)", disk)]):
+            g.attach(Gtk.Label(label=label, xalign=0), 0, i, 1, 1); g.attach(w, 1, i, 1, 1)
+        g.attach(note, 0, 6, 2, 1)
+        d.show_all()
+        if d.run() == Gtk.ResponseType.OK:
+            try:
+                m = Machine.create(name.get_text(), kind.get_active_text(), iso["path"], int(mem.get_value()) * 1024, int(cpus.get_value()), int(disk.get_value()))
+                d.destroy(); self.reload(m.dir); return
+            except Exception as e:
+                self.message("Couldn't make the machine", str(e))
+        d.destroy()
+
+    def pick_iso(self, m):
+        p = self.file_iso(self.win)
+        if p:
+            m.cfg["iso"] = p; m.save(); self.reload(m.dir)
+
+    def settings(self, m):
+        d = Gtk.Dialog(title=f"Settings - {m.name}", transient_for=self.win, modal=True)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
+        g = Gtk.Grid(column_spacing=12, row_spacing=10, margin=16); d.get_content_area().add(g)
+        mem = Gtk.SpinButton.new_with_range(1, max(1, host_mem_mb() // 1024), 1); mem.set_value(max(1, m.cfg["memory"] // 1024))
+        cpus = Gtk.SpinButton.new_with_range(1, os.cpu_count() or 2, 1); cpus.set_value(m.cfg["cpus"])
+        net = Gtk.Switch(active=m.cfg.get("network", True), halign=Gtk.Align.START)
+        gl = Gtk.Switch(active=m.cfg.get("gl", True), halign=Gtk.Align.START)
+        eject = Gtk.CheckButton(label="Remove the install disc")
+        grow = Gtk.SpinButton.new_with_range(0, 2000, 8); grow.set_value(0)
+        for i, (label, w) in enumerate([("Memory (GB)", mem), ("Processors", cpus), ("Network", net), ("3D graphics", gl),
+                                        ("Install disc", eject), ("Make the disk bigger by (GB)", grow)]):
+            g.attach(Gtk.Label(label=label, xalign=0), 0, i, 1, 1); g.attach(w, 1, i, 1, 1)
+        d.show_all()
+        if d.run() == Gtk.ResponseType.OK:
+            m.cfg.update(memory=int(mem.get_value()) * 1024, cpus=int(cpus.get_value()), network=net.get_active(), gl=gl.get_active())
+            if eject.get_active():
+                m.cfg["iso"] = ""
+            m.save()
+            if grow.get_value() > 0:
+                subprocess.run(["qemu-img", "resize", m.disk, f"+{int(grow.get_value())}G"])
+        d.destroy(); self.reload(m.dir)
+
+    def snapshots(self, m):
+        d = Gtk.Dialog(title=f"Snapshots - {m.name}", transient_for=self.win, modal=True); d.add_buttons("Close", Gtk.ResponseType.CLOSE)
+        box = d.get_content_area(); box.set_spacing(8); box.set_margin_start(14); box.set_margin_end(14); box.set_margin_top(10)
+        store = Gtk.ListStore(str, str); view = Gtk.TreeView(model=store)
+        for i, t in enumerate(["Snapshot", "Taken"]):
+            view.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+        def fill():
+            store.clear()
+            for s in m.snapshots():
+                store.append(list(s))
+        fill(); sw = Gtk.ScrolledWindow(); sw.set_size_request(380, 200); sw.add(view); box.pack_start(sw, True, True, 0)
+        row = Gtk.Box(spacing=8)
+        off = Gtk.Label(label="Shut the machine down to take or restore snapshots.", xalign=0)
+        def sel():
+            mdl, it = view.get_selection().get_selected(); return mdl[it][0] if it else None
+        def act(a):
+            if m.running():
+                return
+            name = sel()
+            if a == "take":
+                name = time.strftime("Snapshot %Y-%m-%d %H.%M.%S")
+            if not name:
+                return
+            if a == "restore":
+                c = Gtk.MessageDialog(transient_for=d, modal=True, message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.OK_CANCEL,
+                                      text=f"Go back to '{name}'?"); c.format_secondary_text("Everything since then on this machine is lost.")
+                ok = c.run() == Gtk.ResponseType.OK; c.destroy()
+                if not ok:
+                    return
+            r = m.snapshot(a, name)
+            if r.returncode:
+                self.message("Snapshot didn't work", r.stderr.strip()[-300:])
+            fill()
+        for label, a in (("Take snapshot", "take"), ("Go back to it", "restore"), ("Delete", "delete")):
+            b = Gtk.Button(label=label); b.connect("clicked", lambda _b, a=a: act(a)); b.set_sensitive(not m.running()); row.pack_start(b, False, False, 0)
+        box.pack_start(row, False, False, 0)
+        if m.running():
+            box.pack_start(off, False, False, 0)
+        d.show_all(); d.run(); d.destroy()
+
+    def delete(self, m):
+        c = Gtk.MessageDialog(transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK_CANCEL,
+                              text=f"Delete {m.name}?")
+        c.format_secondary_text("Its disk and snapshots are deleted for good. Your install disc (.iso) is kept.")
+        if c.run() == Gtk.ResponseType.OK:
+            shutil.rmtree(m.dir, ignore_errors=True); self.machines.remove(m)
+        c.destroy(); self.reload()
+
+
+if __name__ == "__main__":
+    App().run(None)

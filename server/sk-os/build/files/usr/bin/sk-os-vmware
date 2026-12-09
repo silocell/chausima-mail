@@ -3,8 +3,11 @@
 # in, so SK OS can't include it: this opens the download page, then installs the file once it's downloaded.
 find_bundle() { ls -t "$HOME"/Downloads/VMware-Workstation*.bundle 2>/dev/null | head -1; }
 b=$(find_bundle)
+if [ -z "$b" ] && zenity --question --width=420 --ok-label="Choose the file" --cancel-label="Download it" --text="Do you already have VMware Workstation's Linux installer (a .bundle file), for example on a USB stick?"; then
+  b=$(zenity --file-selection --title="Choose the VMware .bundle file" --file-filter="VMware installer | *.bundle") || exit 0
+fi
 if [ -z "$b" ]; then
-  zenity --info --width=520 --title="VMware Workstation Pro" --text="VMware Workstation Pro is free for home and work, but Broadcom (who make it) only lets you download it after signing in.\n\n1. Firefox will open Broadcom's download page.\n2. Sign in, or make a free Broadcom account.\n3. Choose VMware Workstation Pro for <b>Linux</b>, agree to the terms and download the <b>.bundle</b> file to Downloads.\n4. Open this again: SK OS installs it for you.\n\nTip: SK OS also has <b>Virtual Machine Manager</b> (free, nothing to sign up for) and <b>WinBoat</b> for Windows apps." || exit 0
+  zenity --info --width=520 --title="VMware Workstation Pro" --text="VMware Workstation Pro is free for home and work, but Broadcom (who make it) only lets you download it after signing in.\n\n1. Firefox will open Broadcom's download page.\n2. Sign in, or make a free Broadcom account.\n3. Choose VMware Workstation Pro for <b>Linux</b>, agree to the terms and download the <b>.bundle</b> file to Downloads.\n4. Open this again: SK OS installs it for you.\n\nTip: SK OS has its own <b>SK Machines</b> (nothing to sign up for) and <b>WinBoat</b> for Windows apps." || exit 0
   xdg-open "https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Workstation%20Pro" &
   exit 0
 fi

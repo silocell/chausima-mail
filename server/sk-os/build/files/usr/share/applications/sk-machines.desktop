@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SK Machines
+Comment=Run Windows, Linux and other systems in a window (virtual machines)
+Exec=sk-machines
+Icon=sk-machines
+Categories=System;Emulator;
+Keywords=virtual;machine;vm;vmware;windows;
+Terminal=false
+StartupWMClass=sk-machines
