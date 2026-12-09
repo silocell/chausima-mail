@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SK OS on HEH-Live: builds the SK OS ISO here (overnight) and serves the download.
-#   sudo bash install.sh            set up, then build now (in the background, high priority)
+#   sudo bash install.sh            set up, then build now (in the background, sharing evenly with YaCy)
 #   sudo bash install.sh --no-build set up only
 # The ISO is for PCs (x86-64). This server is ARM, so the build runs in a Docker container that imitates a PC
-# (QEMU): slow - several hours. It runs at high priority (not real-time, so the sites still answer) and turns
-# YaCy down to its gentle daytime speed while it builds. Squashing (the slowest step) runs natively.
+# (QEMU): slow - several hours. In maintenance time it shares the server evenly with YaCy (same CPU weight);
+# the websites keep their normal priority. Squashing (the slowest step) runs natively.
 # Download:  https://auth.chausima.com/sk-os/sk-os-latest-amd64.iso    progress: .../sk-os/status.json
 # The download page is chausima.com/os. Never reloads the firewall.
 set -euo pipefail
@@ -63,8 +63,8 @@ exec > >(tee "$LOG") 2>&1
 FREE=$(df -BG --output=avail "$DATA" | tail -1 | tr -dc 0-9)
 [ "${FREE:-0}" -ge 30 ] || fail "not enough disk space (${FREE} GB free, 30 needed)"
 status building "getting ready"
-# give the build the server: YaCy to its gentle speed while building (its own timers set it back later)
-[ -x /usr/local/bin/yacy-mode ] && /usr/local/bin/yacy-mode day >/dev/null 2>&1 || true
+# maintenance time (8 pm - 6 am): the build and YaCy share the server evenly - same CPU weight (4096) for both
+# containers; YaCy stays on its own schedule (night speed at night, gentle by day)
 # PC (x86-64) emulation: the kernel's binfmt_misc + QEMU. Three ways, until one works.
 emu_ok() { ls /proc/sys/fs/binfmt_misc/ 2>/dev/null | grep -q 'x86_64'; }
 [ -e /proc/sys/fs/binfmt_misc/register ] || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>&1 || true
@@ -81,7 +81,7 @@ docker run --rm --platform linux/amd64 ubuntu:24.04 uname -m 2>&1 | tail -1 | gr
 rm -rf "$WORK" "$IN"; mkdir -p "$WORK" "$IN"
 run() { # phase
   ( while sleep 30; do [ -f "$IN/.stage" ] && status building "$(cat "$IN/.stage")"; done ) & local w=$!
-  nice -n -10 ionice -c 2 -n 0 docker run --rm --privileged --platform linux/amd64 --name sk-os-build --cpu-shares 4096 \
+  docker run --rm --privileged --platform linux/amd64 --name sk-os-build --cpu-shares 4096 \
     -e SKOS_VERSION="$VERSION" -e SKOS_WORK=/work -e SKOS_OUT=/out -e SKOS_STATUS=/out/.stage -e SKOS_PHASE="$1" \
     -v /opt/sk-os/src:/src:ro -v "$WORK":/work -v "$IN":/out ubuntu:24.04 bash /src/build/build.sh
   local rc=$?; kill $w 2>/dev/null; return $rc
@@ -89,7 +89,7 @@ run() { # phase
 if command -v mksquashfs >/dev/null; then
   run prepare || fail "building the system (see build.log on the server)"
   status building "squashing the system (native)"
-  nice -n -10 ionice -c 2 -n 0 mksquashfs "$WORK/chroot" "$WORK/image/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -quiet \
+  mksquashfs "$WORK/chroot" "$WORK/image/casper/filesystem.squashfs" -noappend -comp xz -Xbcj x86 -b 1M -quiet \
     -wildcards -e boot/grub 'var/cache/apt/archives/*.deb' || fail "squashing"
   rm -rf "$WORK/chroot"
   run iso || fail "making the ISO"
@@ -110,15 +110,14 @@ B
 chmod 755 /usr/local/bin/sk-os-build
 cat > /etc/systemd/system/sk-os-build.service <<'U'
 [Unit]
-Description=Build the SK OS ISO (imitates a PC on this ARM server; high priority, not real-time)
+Description=Build the SK OS ISO (imitates a PC on this ARM server; shares evenly with YaCy)
 After=docker.service network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/sk-os-build
-Nice=-10
+Nice=0
 IOSchedulingClass=best-effort
-IOSchedulingPriority=0
-CPUWeight=1000
+IOSchedulingPriority=4
 TimeoutStartSec=16h
 U
 systemctl daemon-reload
@@ -159,7 +158,7 @@ sleep 2
 echo "status from outside: $(curl -s https://auth.chausima.com/sk-os/status.json | tr -d '\n' | head -c 200)"
 
 if [ "${1:-}" != "--no-build" ]; then
-  say "building now (in the background, high priority; several hours)"
+  say "building now (in the background, sharing the server evenly with YaCy; several hours)"
   if systemctl is-active --quiet sk-os-build; then
     echo "a build is already running - leaving it to finish"
   else
