@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VMware Workstation (get it)
+Comment=Install VMware Workstation Pro (free; needs a Broadcom sign-in to download)
+Exec=sk-os-vmware
+Icon=computer
+Categories=System;Emulator;
+Terminal=false

@@ -11,6 +11,7 @@ choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)
   android "Set up Android apps" \
   bottles "Get Bottles (easy Windows apps)" \
   fullwin "Full Windows for Office / Adobe (WinBoat)" \
+  vmware "VMware Workstation Pro (free)" \
   design "Open SK Design" \
   games "Games: Steam, Epic, GOG (Windows games with Proton)" \
   drivers "Install graphics drivers (NVIDIA etc.)" \
@@ -21,6 +22,7 @@ case "$choice" in
   android) sk-os-android & ;;
   bottles) sk-os-bottles & ;;
   fullwin) sk-os-full-windows & ;;
+  vmware) sk-os-vmware & ;;
   design) sk-design & ;;
   games) sk-os-games & ;;
   drivers) gtk-launch sk-os-drivers & ;;

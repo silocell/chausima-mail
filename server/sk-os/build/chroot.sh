@@ -102,6 +102,15 @@ if wget -q https://repo.waydro.id/waydroid.gpg -O /usr/share/keyrings/waydroid.g
   apt-get update -q && opt waydroid
 else echo "  - waydroid repository not reachable (skipped)"; fi
 
+say "virtual machines: Virtual Machine Manager (QEMU/KVM); WinBoat (Windows apps from a real Windows, in their own windows)"
+opt virt-manager qemu-system-x86 libvirt-daemon-system ovmf docker.io docker-compose-v2 freerdp3-x11 linux-headers-generic-hwe-24.04
+WINBOAT=$(wget -qO- https://api.github.com/repos/TibixDev/winboat/releases/latest | grep -o 'https://[^"]*amd64\.deb' | head -1 || true)
+if [ -n "$WINBOAT" ] && wget -q "$WINBOAT" -O /tmp/winboat.deb && $APT install /tmp/winboat.deb >/dev/null 2>&1; then echo "  + winboat"
+else echo "  - winboat not installed (no release found): the Full Windows helper installs it when asked"; fi
+rm -f /tmp/winboat.deb
+# new users can use Docker and virtual machines straight away
+sed -i 's/^#\?EXTRA_GROUPS=.*/EXTRA_GROUPS="docker kvm libvirt"/; s/^#\?ADD_EXTRA_GROUPS=.*/ADD_EXTRA_GROUPS=1/' /etc/adduser.conf 2>/dev/null || true
+
 say "installer (Calamares)"
 opt calamares
 

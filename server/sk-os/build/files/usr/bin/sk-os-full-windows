@@ -2,6 +2,11 @@
 # "Full Windows" for SK OS: WinBoat runs a real copy of Windows quietly in the background (a virtual machine) and
 # shows its apps in their own windows on the SK OS desktop - for programs Wine can't run (new Office, Adobe).
 # Installed only when asked: it needs a lot of memory and disk, and a Windows licence of your own.
+if command -v winboat >/dev/null; then
+  [ -e "$HOME/.config/sk-os-winboat-seen" ] || { mkdir -p "$HOME/.config"; touch "$HOME/.config/sk-os-winboat-seen"
+    zenity --info --width=520 --title="Full Windows (WinBoat)" --text="WinBoat runs a real Windows in the background and shows its apps in their own windows.\n\nYou need 8 GB of memory or more (16 GB is better), about 40 GB of free disk, virtualisation turned on in your PC's firmware, and a Windows licence of your own to activate Windows.\n\nGames with kernel anti-cheat usually still refuse to run inside a virtual machine."; }
+  exec winboat
+fi
 zenity --question --width=520 --title="Full Windows (WinBoat)" --text="Some programs (new Microsoft Office, Adobe Photoshop) only run on real Windows.\n\nWinBoat runs a real Windows in the background and shows its apps in their own windows, next to your SK OS apps.\n\nYou need:\n  - 8 GB of memory or more (16 GB is better) and about 40 GB of free disk\n  - virtualisation turned on in your PC's firmware (Intel VT-x / AMD-V)\n  - a Windows licence of your own to activate Windows\n\nGames with kernel anti-cheat usually still refuse to run inside a virtual machine.\n\nInstall WinBoat now?" || exit 0
 grep -Eq 'vmx|svm' /proc/cpuinfo || { zenity --error --width=420 --text="Virtualisation is off (or not supported). Turn on Intel VT-x / AMD-V in your PC's firmware settings, then try again."; exit 1; }
 x-terminal-emulator -e bash -c '
