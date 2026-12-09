@@ -21,37 +21,18 @@ for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.
 echo "== stop the round 4 and 5 crawl jobs"
 # the sites rounds 4 and 5 started from, taken from their own scripts
 HOSTS=$(cat "$HERE/yacy-crawl4.sh" "$HERE/yacy-crawl5.sh" | grep -oE 'https://[a-z0-9.-]+' | sed 's#https://##' | sort -u)
-# YaCy takes a minute or two after starting before its admin pages answer properly, so keep trying
-XML=""
-for i in $(seq 1 16); do
-  XML=$(curl -s --max-time 60 --digest -u "admin:$PW" http://127.0.0.1:8090/CrawlProfileEditor_p.xml)
-  echo "$XML" | grep -q "<crawlProfiles>" && break
-  [ "$i" = 1 ] && echo "waiting for YaCy to finish starting..."
-  sleep 15
+# YaCy's quick way: drop each crawl job by the address it started from (doesn't list every job, which is
+# very slow with this many), then clear that site's waiting pages from the queue
+stopped=0
+for h in $HOSTS; do
+  re="//$(echo "$h" | sed 's/\./\\./g')/"
+  c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 --digest -u "admin:$PW" -G http://127.0.0.1:8090/IndexCreateQueues_p.html \
+      -d stack=LOCAL -d option=3 --data-urlencode "pattern=$re" -d delete=)
+  curl -s -o /dev/null --max-time 120 --digest -u "admin:$PW" -G http://127.0.0.1:8090/IndexCreateQueues_p.html \
+      -d stack=LOCAL -d option=1 --data-urlencode "pattern=.*$h.*" -d delete=
+  [ "$c" = 200 ] && stopped=$((stopped+1)) && printf . || printf x
 done
-if echo "$XML" | grep -q "<crawlProfiles>" && ! echo "$XML" | grep -q "<handle>"; then
-  echo "no crawl jobs running - nothing to stop"
-elif echo "$XML" | grep -q "<handle>"; then
-  stopped=0
-  # each profile: its handle and the address it started from
-  while read -r handle start; do
-    host=$(echo "$start" | sed -E 's#^https?://##; s#/.*##')
-    if echo "$HOSTS" | grep -qxF "$host"; then
-      y CrawlProfileEditor_p.html -d "handle=$handle" -d terminate=Terminate >/dev/null && stopped=$((stopped+1))
-    fi
-  done < <(python3 -c '
-import sys, re, html
-x = sys.stdin.read()
-for p in re.findall(r"<crawlProfile>(.*?)</crawlProfile>", x, re.S):
-    h = re.search(r"<handle>(.*?)</handle>", p, re.S); u = re.search(r"<(?:startURL|crawlingURL|crawlerURLMustMatch|name)>(.*?)</", p, re.S)
-    if h and u: print(h.group(1).strip(), html.unescape(u.group(1).strip()).split()[0])
-' <<<"$XML")
-  echo "stopped $stopped crawl jobs"
-  y CrawlProfileEditor_p.html -d deleteTerminatedProfiles=on >/dev/null
-else
-  echo "YaCy answered: $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --digest -u "admin:$PW" http://127.0.0.1:8090/CrawlProfileEditor_p.xml) - couldn't read the crawl job list."
-  echo "Run this script again in a few minutes, or stop round 4/5 jobs by hand: YaCy admin > Crawler Monitor > Crawl Profiles > Terminate"
-fi
+echo; echo "cleared $stopped of $(echo "$HOSTS" | wc -l) big-crawl sites (x = YaCy didn't answer for that one)"
 
 echo "== gentle schedule"
 systemctl disable --now yacy-diskguard.timer hwl-search-grow >/dev/null 2>&1 || true
