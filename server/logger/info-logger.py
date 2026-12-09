@@ -26,6 +26,8 @@ Email text in that table is cleared after BODY_DAYS (7), like help desk tickets;
 the full copy stays in the log mailbox.
 
 Config: /etc/chausima-logger.env  (INFO_USER, INFO_PASS, LOG_TO). Never printed.
+LOG_TO=off: no copy is emailed anywhere (it used up the outgoing allowance); the mail_log table and the help
+desk keep everything, and originals are deleted once their ticket exists.
 Supabase URL and service key are read from /home/opc/supabase/.env.
 State:  /var/lib/chausima-logger/state.json
 """
@@ -140,6 +142,8 @@ def cycle(j, cfg, st):
     deliver_and_delete(j, cfg, st)
     maybe_wash(j, cfg, st, ident, inbox, sent)
 
+def local(cfg): return cfg["LOG_TO"].strip().lower() in ("off", "none", "local")
+
 def log_folder(j, cfg, st, ident, folder, kind, sent):
     r = j.call([["Email/query", {"accountId": j.acct, "filter": {"inMailbox": folder, "notKeyword": "$logsent"}, "sort": [{"property": "receivedAt", "isAscending": True}], "limit": 20}, "q"],
                 ["Email/get", {"accountId": j.acct, "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"},
@@ -158,6 +162,14 @@ def log_folder(j, cfg, st, ident, folder, kind, sent):
             text = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", "", raw)))
         body = (f"From:     {addrs(m.get('from'))}\nTo:       {addrs(m.get('to'))}\n" + (f"Cc:       {addrs(m.get('cc'))}\n" if m.get("cc") else "") +
                 f"Received: {m.get('receivedAt')}\nSubject:  {subj}\n\n{'-'*60}\n\n{text.strip()}\n\n{'-'*60}\nThe original email is attached as original.eml.\n")
+        if local(cfg):   # no emailed copy: keep it in the mail log and the help desk only
+            j.call([["Email/set", {"accountId": j.acct, "update": {m["id"]: {"keywords/$logsent": True}}}, "u"]])
+            prev = st.get(m["id"], {})
+            rid = prev.get("row") or SUPA.insert({"kind": kind, "mail_id": m["id"], "mail_from": addrs(m.get("from"))[:300], "mail_to": addrs(m.get("to"))[:300],
+                                                 "subject": subj[:300], "body": text.strip()[:20000], "received_at": m.get("receivedAt"), "aol_status": "kept here"})
+            st[m["id"]] = {"sub": None, "at": time.time(), "tries": 1, "keep": kind == "out", "row": rid,
+                           "ticket": kind == "in" and frm != cfg["INFO_USER"].lower()}
+            save_state(st); say("logged here", kind, m["id"]); continue
         log = {"mailboxIds": {sent: True} if sent else {}, "keywords": {"$seen": True},
                "from": [{"name": "Chausima Mail log", "email": ident["email"]}], "to": [{"email": cfg["LOG_TO"]}],
                "subject": f"{TAG} {'Reply sent: ' if kind == 'out' else ''}{subj}", "bodyValues": {"b": {"value": body}}, "textBody": [{"partId": "b", "type": "text/plain"}],
@@ -182,12 +194,15 @@ def deliver_and_delete(j, cfg, st):
     """Delete originals once their log copy is delivered and 3.5 minutes have passed."""
     due = {eid: v for eid, v in pending(st).items() if time.time() - v["at"] >= DELETE_AFTER}
     if not due: return
-    r = j.call([["EmailSubmission/get", {"accountId": j.acct, "ids": [v["sub"] for v in due.values()], "properties": ["deliveryStatus", "undoStatus"]}, "s"]])
-    subs = {s["id"]: s for s in r["s"]["list"]}
+    ids = [v["sub"] for v in due.values() if v.get("sub")]
+    subs = {}
+    if ids:
+        r = j.call([["EmailSubmission/get", {"accountId": j.acct, "ids": ids, "properties": ["deliveryStatus", "undoStatus"]}, "s"]])
+        subs = {s["id"]: s for s in r["s"]["list"]}
     for eid, v in due.items():
         s = subs.get(v["sub"])
         status = ((s or {}).get("deliveryStatus") or {}).get(cfg["LOG_TO"].lower()) or ((s or {}).get("deliveryStatus") or {}).get(cfg["LOG_TO"]) or {}
-        delivered = status.get("delivered")
+        delivered = "yes" if not v.get("sub") else status.get("delivered")   # kept here: nothing to wait for
         if delivered == "yes":
             if not v.get("keep"):
                 if v.get("ticket", True) and not SUPA.has_ticket(eid):
@@ -247,7 +262,7 @@ def maybe_wash(j, cfg, st, ident, inbox, sent):
             f"Tell them politely it has been archived and ask them to send the details again.\n\n"
             f"The next wash is due around {time.strftime('%A %d %B %Y', time.gmtime(now + WASH_DAYS * 86400))}.")
     send_plain(j, ident, ident["email"], f"{NOTE} Inbox washed on {time.strftime('%d %b %Y', time.gmtime(now))}", note, mailbox=inbox, flag=True, submit=False)
-    send_plain(j, ident, cfg["LOG_TO"], f"{TAG} Weekly wash done: {len(gone)} emails removed", note)
+    if not local(cfg): send_plain(j, ident, cfg["LOG_TO"], f"{TAG} Weekly wash done: {len(gone)} emails removed", note)
     SUPA.insert({"kind": "wash", "subject": f"Weekly wash: {len(gone)} emails removed", "body": note, "aol_status": "sent"})
     st["_last_wash"] = now; save_state(st); say("weekly wash:", len(gone), "emails removed, note left in Inbox")
 
