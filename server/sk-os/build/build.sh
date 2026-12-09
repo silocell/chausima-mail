@@ -26,7 +26,8 @@ apt-get install -y -qq debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-a
 
 if [ "$PHASE" != iso ]; then
 say "base system (debootstrap $SUITE)"
-rm -rf "$WORK"; mkdir -p "$CH" "$IMG/casper" "$IMG/boot/grub" "$OUT"
+mkdir -p "$WORK"; find "$WORK" -mindepth 1 -maxdepth 1 -exec rm -rf {} +   # empty it (it may be a mount point that cannot be removed)
+mkdir -p "$CH" "$IMG/casper" "$IMG/boot/grub" "$OUT"
 debootstrap --arch=amd64 --variant=minbase "$SUITE" "$CH" "$MIRROR" >/dev/null
 
 say "SK OS files"
