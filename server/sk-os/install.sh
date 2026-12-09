@@ -41,6 +41,12 @@ status() { # state, stage
 import json, os, sys, time
 path, state, stage, version, started = sys.argv[1:]
 d = {"state": state, "stage": stage, "version": version, "started": started, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+# rough time left (minutes) from each stage: the PC-imitating steps are slow, squashing is native
+LEFT = [("getting ready", 240), ("tools", 235), ("base system", 225), ("SK OS files", 200), ("setting up inside", 195),
+        ("kernel", 50), ("ready to squash", 45), ("squashing", 40), ("boot menu", 15), ("ISO", 12)]
+if state == "building":
+    left = next((m for k, m in LEFT if stage.startswith(k) or k in stage), 120)
+    d["eta"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + left * 60)); d["minutes_left"] = left
 pub = os.path.dirname(path)
 iso = os.path.join(pub, "sk-os-latest-amd64.iso")
 if os.path.exists(iso):
@@ -154,10 +160,24 @@ echo "status from outside: $(curl -s https://auth.chausima.com/sk-os/status.json
 
 if [ "${1:-}" != "--no-build" ]; then
   say "building now (in the background, high priority; several hours)"
-  systemctl reset-failed sk-os-build 2>/dev/null || true
-  systemctl start --no-block sk-os-build
-  sleep 90
-  echo "status: $(tr -d '\n' < "$DATA/public/status.json" | head -c 300)"
-  echo "--- the build's log so far ---"; tail -15 "$DATA/build.log" 2>/dev/null
-  echo "Watch it: https://auth.chausima.com/sk-os/status.json   (or: sudo journalctl -u sk-os-build -f)"
+  if systemctl is-active --quiet sk-os-build; then
+    echo "a build is already running - leaving it to finish"
+  else
+    systemctl reset-failed sk-os-build 2>/dev/null || true
+    echo '{"state": "building", "stage": "getting ready"}' > "$DATA/public/status.json"
+    systemctl start --no-block sk-os-build
+  fi
+  # wait just long enough to see it get going (or fail at once), then hand back
+  for i in $(seq 1 12); do sleep 5; grep -q '"state": "failed"' "$DATA/public/status.json" && break
+    grep -q '"stage": "getting ready"' "$DATA/public/status.json" || { [ "$i" -gt 2 ] && break; }; done
+  if grep -q '"state": "failed"' "$DATA/public/status.json"; then
+    echo "BUILD FAILED: $(python3 -c "import json;print(json.load(open('$DATA/public/status.json'))['stage'])")"
+    echo "--- the end of its log ---"; tail -12 "$DATA/build.log" 2>/dev/null
+  else
+    ETA=$(python3 -c "import json,datetime,zoneinfo;e=json.load(open('$DATA/public/status.json')).get('eta');print(datetime.datetime.fromisoformat(e.replace('Z','+00:00')).astimezone(zoneinfo.ZoneInfo('Europe/London')).strftime('%H:%M') if e else '')" 2>/dev/null)
+    [ -n "$ETA" ] || ETA=$(TZ=Europe/London date -d "+4 hours" +%H:%M)
+    echo
+    echo "SK OS IS BUILDING. It runs on the server by itself - you can close this now."
+    echo "Expected to be done around $ETA (UK time). Progress: chausima.com/os  (or auth.chausima.com/sk-os/status.json)"
+  fi
 fi
