@@ -145,6 +145,20 @@ dialog#write::backdrop{background:rgba(15,19,23,.45)}
 .wform textarea{flex:1;min-height:240px;border:0;background:transparent;padding:16px 20px;resize:vertical}
 .wform textarea:focus{outline:none}
 .wfoot{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.watts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.watts:empty{display:none}
+.watt{position:relative;display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:6px 6px 6px 8px;background:var(--card);font-size:14px;max-width:100%;overflow:hidden}
+.watt img{width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none}
+.watt .an{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.watt .as{color:var(--soft);white-space:nowrap}
+.watt.bad{border-color:var(--red)}
+.watt .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--blue,#1f4fd8);transition:width .2s}
+.watt button{border:0;background:none;color:var(--soft);width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:18px;line-height:1}
+.watt button:hover{background:var(--hover);color:var(--ink)}
+.wtotal{width:100%;font-size:13px;color:var(--soft);margin:0}
+.wtotal.warn{color:var(--red)}
+#wAttach svg{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
+dialog#write.dragging .wform{outline:3px dashed var(--blue,#1f4fd8);outline-offset:-8px}
 .wfoot .err{margin:0;min-height:0;font-size:14px;flex:1}
 
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-weight:700;box-shadow:var(--shadow);z-index:50;max-width:calc(100% - 32px)}
@@ -477,7 +491,9 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
     <div class="wrow"><label for="wCc">Cc</label><input id="wCc" autocomplete="off"></div>
     <div class="wrow"><label for="wSubj">Subject</label><input id="wSubj"></div>
     <label class="sr" for="wBody">Message</label><textarea id="wBody"></textarea>
-    <div class="wfoot"><p class="err" id="wErr" role="alert"></p>
+    <div class="watts" id="wAtts" aria-live="polite"></div>
+    <input type="file" id="wFile" multiple hidden>
+    <div class="wfoot"><button class="btn plain" type="button" id="wAttach" title="Attach photos or files (up to 40 MB altogether)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg>Attach</button><p class="err" id="wErr" role="alert"></p>
       <button class="btn plain" type="button" id="wDraft">Save draft</button>
       <button class="btn main" type="submit" id="wSend">Send</button></div>
   </form>
@@ -692,7 +708,7 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
 const USING = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"];
 const PAGE = 40;
 const $ = (id) => document.getElementById(id);
-const S = { auth: "", email: "", api: "", dl: "", acct: "", boxes: [], box: null, ids: [], pos: 0, total: 0, q: "", open: null, ident: null, showImgs: false, timer: 0, reply: null, sel: new Set(), cur: null, unreadInbox: null };
+const S = { auth: "", email: "", api: "", dl: "", up: "", atts: [], acct: "", boxes: [], box: null, ids: [], pos: 0, total: 0, q: "", open: null, ident: null, showImgs: false, timer: 0, reply: null, sel: new Set(), cur: null, unreadInbox: null };
 
 /* ---------- small helpers ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -753,7 +769,7 @@ async function connect(email, password) {
   if (!s.username) throw new MailError("AUTH");
   S.email = s.username;
   S.api = same(s.apiUrl);
-  S.dl = s.downloadUrl;
+  S.dl = s.downloadUrl; S.up = s.uploadUrl;
   S.acct = s.primaryAccounts["urn:ietf:params:jmap:mail"];
   if (!S.acct) throw new MailError("This account doesn't have a mailbox yet.");
 }
@@ -1072,7 +1088,10 @@ function quote(m, text, html) {
   return `\n\nOn ${when(m.receivedAt, true)}, ${who(m.from)} wrote:\n` + String(t || "").trim().split("\n").map((l) => "> " + l).join("\n");
 }
 function openWrite(kind, m, html, text) {
-  $("wErr").textContent = ""; S.reply = null;
+  $("wErr").textContent = ""; S.reply = null; clearAtts();
+  if (m && (kind === "edit" || kind === "fwd")) for (const a of (m.attachments || []).filter((a) => a.blobId && (a.disposition !== "inline" || !a.cid)))
+    S.atts.push({ id: ++attSeq, name: a.name || "attachment", type: a.type || "application/octet-stream", size: a.size || 0, blobId: a.blobId, done: true });
+  setTimeout(drawAtts, 0);
   $("wTo").value = $("wCc").value = $("wSubj").value = $("wBody").value = "";
   $("wTitle").textContent = "New message";
   if (m && kind === "edit") {
@@ -1099,6 +1118,71 @@ function openWrite(kind, m, html, text) {
 }
 $("writeBtn").onclick = $("fabBtn").onclick = () => openWrite("new");
 $("wClose").onclick = () => $("write").close();
+/* ---------- attachments: photos and files, up to 40 MB altogether ---------- */
+const ATT_MAX = 40 * 1024 * 1024, ATT_WARN = 18 * 1024 * 1024;
+let attSeq = 0;
+const attsBusy = () => S.atts.some((a) => !a.done && !a.error);
+const attTotal = () => S.atts.filter((a) => !a.error).reduce((n, a) => n + (a.size || 0), 0);
+function clearAtts() { for (const a of S.atts) { if (a.xhr) a.xhr.abort(); if (a.thumb) URL.revokeObjectURL(a.thumb); } S.atts = []; drawAtts(); }
+function drawAtts() {
+  const box = $("wAtts"); if (!box) return;
+  if (!S.atts.length) { box.innerHTML = ""; return; }
+  const total = attTotal();
+  box.innerHTML = S.atts.map((a) => `<span class="watt${a.error ? " bad" : ""}" data-watt="${a.id}" title="${esc(a.error || a.name)}">` +
+    (a.thumb ? `<img src="${a.thumb}" alt="">` : "") +
+    `<span class="an">${esc(a.name)}</span> <span class="as">${a.error ? esc(a.error) : a.done ? esc(size(a.size)) : Math.round((a.pct || 0) * 100) + "%"}</span>` +
+    `<button type="button" data-unatt="${a.id}" aria-label="Remove ${esc(a.name)}">×</button>` +
+    (!a.done && !a.error ? `<span class="bar" style="width:${Math.round((a.pct || 0) * 100)}%"></span>` : "") + "</span>").join("") +
+    `<p class="wtotal${total > ATT_WARN ? " warn" : ""}">${esc(size(total))} of 40 MB` +
+    (total > ATT_WARN ? " · Gmail, Outlook and most other email services only accept about 25 MB, so big emails to them may come back. Chausima Mail addresses get up to 40 MB." : "") + "</p>";
+}
+function addFiles(list) {
+  const files = [...(list || [])]; if (!files.length) return;
+  let total = attTotal(); const skipped = [];
+  for (const f of files) {
+    if (!f.size && !f.type) { skipped.push(f.name + " (a folder or empty file)"); continue; }
+    if (total + f.size > ATT_MAX) { skipped.push(f.name + " (" + size(f.size) + ")"); continue; }
+    total += f.size;
+    const a = { id: ++attSeq, name: f.name || "photo.jpg", type: f.type || "application/octet-stream", size: f.size, pct: 0, done: false };
+    if (/^image\/(png|jpe?g|gif|webp|heic|heif|avif|bmp)$/i.test(a.type)) try { a.thumb = URL.createObjectURL(f); } catch {}
+    S.atts.push(a); upload(a, f);
+  }
+  $("wErr").textContent = skipped.length ? "Too big to attach (the limit is 40 MB altogether): " + skipped.join(", ") : "";
+  drawAtts();
+}
+function upload(a, f) {
+  if (!S.up) { a.error = "can't upload here"; return drawAtts(); }
+  const url = same(S.up.replace("{accountId}", encodeURIComponent(S.acct)));
+  const x = new XMLHttpRequest(); a.xhr = x;
+  x.open("POST", url); x.setRequestHeader("Authorization", S.auth); x.setRequestHeader("Content-Type", a.type);
+  x.upload.onprogress = (e) => { if (e.lengthComputable) { a.pct = e.loaded / e.total; const el = document.querySelector(`[data-watt="${a.id}"]`);
+    if (el) { const b = el.querySelector(".bar"), t = el.querySelector(".as"); if (b) b.style.width = Math.round(a.pct * 100) + "%"; if (t) t.textContent = Math.round(a.pct * 100) + "%"; } } };
+  x.onload = () => {
+    a.xhr = null;
+    if (x.status >= 200 && x.status < 300) { try { const j = JSON.parse(x.responseText); a.blobId = j.blobId; a.size = j.size || a.size; a.type = j.type || a.type; a.done = true; } catch { a.error = "upload failed"; } }
+    else a.error = x.status === 401 ? "sign in again" : x.status === 413 ? "too big for the server" : "upload failed (" + x.status + ")";
+    drawAtts();
+  };
+  x.onerror = () => { a.xhr = null; a.error = "upload failed - check your internet"; drawAtts(); };
+  x.send(f);
+}
+$("wAttach").onclick = () => $("wFile").click();
+$("wFile").onchange = () => { addFiles($("wFile").files); $("wFile").value = ""; };
+$("wAtts").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unatt]"); if (!b) return;
+  const i = S.atts.findIndex((a) => a.id === +b.dataset.unatt); if (i < 0) return;
+  const [a] = S.atts.splice(i, 1); if (a.xhr) a.xhr.abort(); if (a.thumb) URL.revokeObjectURL(a.thumb);
+  $("wErr").textContent = ""; drawAtts();
+});
+/* drag files onto the message, or paste a picture into it */
+["dragenter", "dragover"].forEach((t) => $("write").addEventListener(t, (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); $("write").classList.add("dragging"); } }));
+["dragleave", "drop"].forEach((t) => $("write").addEventListener(t, (e) => { if (t === "dragleave" && $("write").contains(e.relatedTarget)) return; $("write").classList.remove("dragging"); }));
+$("write").addEventListener("drop", (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+$("write").addEventListener("paste", (e) => {
+  const fs = [...(e.clipboardData?.items || [])].filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean);
+  if (fs.length) { e.preventDefault(); addFiles(fs.map((f, i) => f.name && f.name !== "image.png" ? f : new File([f], `pasted-picture-${i + 1}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type }))); }
+});
+
 async function myIdentity() {
   if (S.ident) return S.ident;
   const res = await jmap([["Identity/get", { accountId: S.acct }, "i"]]);
@@ -1115,9 +1199,12 @@ function draftObject(ident) {
     subject: $("wSubj").value.trim(), bodyValues: { b: { value: $("wBody").value } }, textBody: [{ partId: "b", type: "text/plain" }]
   };
   if (S.reply && S.reply.inReplyTo) { obj.inReplyTo = S.reply.inReplyTo; obj.references = S.reply.references; }
+  const atts = S.atts.filter((a) => a.done && a.blobId);
+  if (atts.length) obj.attachments = atts.map((a) => ({ blobId: a.blobId, type: a.type, name: a.name, size: a.size, disposition: "attachment" }));
   return obj;
 }
 $("wDraft").onclick = async () => {
+  if (attsBusy()) { $("wErr").textContent = "Wait for the attachments to finish uploading."; return; }
   try {
     const ident = await myIdentity(); const calls = [["Email/set", { accountId: S.acct, create: { d: draftObject(ident) }, ...(S.reply && S.reply.draftId ? { destroy: [S.reply.draftId] } : {}) }, "s"]];
     const res = await jmap(calls); const s = pick(res, "s");
@@ -1132,6 +1219,8 @@ $("writeForm").addEventListener("submit", async (e) => {
   if (!to.length) { $("wErr").textContent = "Add who it's to."; $("wTo").focus(); return; }
   if (bad) { $("wErr").textContent = `"${bad.email}" doesn't look like an email address.`; return; }
   if (!$("wSubj").value.trim() && !$("wErr").dataset.nosubj) { $("wErr").textContent = "No subject. Press Send again to send it anyway."; $("wErr").dataset.nosubj = "1"; return; }
+  if (attsBusy()) { $("wErr").textContent = "Wait for the attachments to finish uploading."; return; }
+  if (S.atts.some((a) => a.error)) { $("wErr").textContent = "Remove the attachments that didn't upload (marked in red), or try them again."; return; }
   delete $("wErr").dataset.nosubj;
   $("wSend").disabled = true; $("wSend").textContent = "Sending…"; $("wErr").textContent = "";
   try {
@@ -1294,7 +1383,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
     try {
       const r = await req("/jmap/session"); const s = await r.json();
       if (!s.username) throw new MailError("AUTH");
-      S.email = s.username || email; S.api = same(s.apiUrl); S.dl = s.downloadUrl; S.acct = s.primaryAccounts["urn:ietf:params:jmap:mail"];
+      S.email = s.username || email; S.api = same(s.apiUrl); S.dl = s.downloadUrl; S.up = s.uploadUrl; S.acct = s.primaryAccounts["urn:ietf:params:jmap:mail"];
       return await start();
     } catch { store.del("cm.a"); S.auth = ""; }
   }
