@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CTube search on HEH-Live: lets chausima.com/ctube search all of YouTube (official YouTube Data API v3).
 #   sudo bash install.sh     set up / update (ends straight away)
-#   sudo ctube-key           type the YouTube API key (hidden; run with ssh -t)
+#   sudo /usr/local/sbin/ctube-key   type the YouTube API key (hidden; run with ssh -t)
 # - the service runs as its own user on 127.0.0.1:8746; the key is kept root-only in /etc/ctube/env
 # - Caddy sends https://auth.chausima.com/ctube-api/... to it (validated before reload; put back if it fails)
 # Safe to re-run. Never reloads the firewall.
@@ -97,4 +97,4 @@ else cp $CF.before-ctube $CF; systemctl reload caddy; echo "Caddy: didn't valida
 sleep 2
 echo "from outside: $(curl -s https://auth.chausima.com/ctube-api/health)"
 if grep -q '^YT_KEY=.\+' $E; then echo "CTube search is on: chausima.com/ctube"
-else echo; echo "CTube search is installed but needs a YouTube API key: run  sudo ctube-key  (with ssh -t)"; fi
+else echo; echo "CTube search is installed but needs a YouTube API key: run  sudo /usr/local/sbin/ctube-key  (with ssh -t)"; fi

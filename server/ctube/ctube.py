@@ -2,7 +2,7 @@
 """CTube search: searches all of YouTube for chausima.com/ctube with the official YouTube Data API v3.
 
 Listens on 127.0.0.1:8746; Caddy sends https://auth.chausima.com/ctube-api/... here.
-The API key stays on the server (/etc/ctube/env, set with `sudo ctube-key`), never in the page.
+The API key stays on the server (/etc/ctube/env, set with `sudo /usr/local/sbin/ctube-key`), never in the page.
 Answers are cached so the daily quota (10,000 units; a search costs 100) goes a long way.
   GET /ctube-api/health
   GET /ctube-api/search?q=...&page=<token>   24 videos per page
@@ -203,5 +203,5 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    log("CTube search on 127.0.0.1:%d (%s)" % (PORT, "API key set" if KEY else "NO API KEY: run sudo ctube-key"))
+    log("CTube search on 127.0.0.1:%d (%s)" % (PORT, "API key set" if KEY else "NO API KEY: run sudo /usr/local/sbin/ctube-key"))
     Server(("127.0.0.1", PORT), H).serve_forever()
