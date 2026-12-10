@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arch Apps (AUR)
+Comment=Arch Linux inside SK OS: the newest packages and the AUR, next to Ubuntu's
+Exec=sk-os-arch
+Icon=distributor-logo-archlinux
+Categories=System;
+Keywords=arch;aur;yay;pacman;distrobox;
+Terminal=false

@@ -12,6 +12,7 @@ choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)
   bottles "Get Bottles (easy Windows apps)" \
   fullwin "Full Windows for Office / Adobe (WinBoat)" \
   machines "SK Machines: run Windows or Linux in a window" \
+  arch "Arch apps and the AUR (Arch inside SK OS)" \
   vmware "VMware Workstation Pro (free)" \
   design "Open SK Design" \
   games "Games: Steam, Epic, GOG (Windows games with Proton)" \
@@ -19,11 +20,12 @@ choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)
   store "Get more apps (Software)" 2>/dev/null) || exit 0
 case "$choice" in
   install) sudo -E calamares & ;;
-  exe) zenity --info --width=480 --title="Apps from other systems" --text="Just double-click the file:\n\n.exe .msi - Windows programs (Wine)\n.apk - Android apps (Waydroid)\n.dmg .pkg - Mac apps (opened as a folder; Darling if installed - few work)\n.deb .rpm - Linux packages (installed)\n.AppImage - runs straight away\n.jar - Java programs\n\nWindows games: Steam with Proton, like SteamOS. Programs with anti-cheat or that need Windows drivers usually do not work." ;;
+  exe) zenity --info --width=480 --title="Apps from other systems" --text="Just double-click the file:\n\n.exe .msi - Windows programs (Wine)\n.apk - Android apps (Waydroid)\n.dmg .pkg - Mac apps (opened as a folder; Darling if installed - few work)\n.deb .rpm .pkg.tar.zst - Linux packages (installed; Arch ones go into the Arch box)\n.AppImage - runs straight away\n.jar - Java programs\n\nWindows games: Steam with Proton, like SteamOS. Programs with anti-cheat or that need Windows drivers usually do not work." ;;
   android) sk-os-android & ;;
   bottles) sk-os-bottles & ;;
   fullwin) sk-os-full-windows & ;;
   machines) sk-machines & ;;
+  arch) sk-os-arch & ;;
   vmware) sk-os-vmware & ;;
   design) sk-design & ;;
   games) sk-os-games & ;;

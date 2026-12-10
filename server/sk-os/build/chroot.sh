@@ -55,11 +55,14 @@ opt python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
 
 say "Firefox (from Mozilla, not a snap)"
 install -d -m 0755 /etc/apt/keyrings
-wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /etc/apt/keyrings/packages.mozilla.org.asc
-echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" > /etc/apt/sources.list.d/mozilla.list
-printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n\nPackage: firefox*\nPin: release o=Ubuntu\nPin-Priority: -1\n' > /etc/apt/preferences.d/mozilla
-apt-get update -q
-req firefox
+if wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /etc/apt/keyrings/packages.mozilla.org.asc; then
+  echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" > /etc/apt/sources.list.d/mozilla.list
+  printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n\nPackage: firefox*\nPin: release o=Ubuntu\nPin-Priority: -1\n' > /etc/apt/preferences.d/mozilla
+  apt-get update -q && $APT install --no-install-recommends firefox && echo "  + firefox" || echo "  - firefox didn't install (skipped)"
+else
+  echo "  - Mozilla's server not reachable: Firefox skipped (Ubuntu's own firefox is only a snap)"
+  rm -f /etc/apt/keyrings/packages.mozilla.org.asc
+fi
 
 say "Windows programs (.exe/.msi): Wine from WineHQ (newest stable), Winetricks; games: Steam with Proton"
 # 32-bit graphics drivers too: most Windows games and Steam need them
@@ -110,6 +113,13 @@ else echo "  - winboat not installed (no release found): the Full Windows helper
 rm -f /tmp/winboat.deb
 # new users can use Docker and virtual machines straight away
 sed -i 's/^#\?EXTRA_GROUPS=.*/EXTRA_GROUPS="docker kvm libvirt"/; s/^#\?ADD_EXTRA_GROUPS=.*/ADD_EXTRA_GROUPS=1/' /etc/adduser.conf 2>/dev/null || true
+
+say "the best of Arch too: Arch inside SK OS (Distrobox + Podman, with yay and the AUR); Pacstall (AUR-style installs for Ubuntu)"
+opt distrobox podman uidmap
+PACSTALL=$(wget -qO- https://api.github.com/repos/pacstall/pacstall/releases/latest | grep -o 'https://[^"]*\.deb' | head -1 || true)
+if [ -n "$PACSTALL" ] && wget -q "$PACSTALL" -O /tmp/pacstall.deb && $APT install /tmp/pacstall.deb >/dev/null 2>&1; then echo "  + pacstall"
+else echo "  - pacstall not installed (no release found)"; fi
+rm -f /tmp/pacstall.deb
 
 say "installer (Calamares)"
 opt calamares

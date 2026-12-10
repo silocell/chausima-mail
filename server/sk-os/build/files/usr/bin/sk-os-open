@@ -6,6 +6,7 @@
 #   .jar -> Java         .flatpakref/.flatpak -> Software        .sh/.run -> asks, then runs it in a terminal
 f="$1"; [ -n "$f" ] || { zenity --error --text="Nothing to open."; exit 1; }
 name="$(basename "$f")"; ext="${name##*.}"; ext="${ext,,}"
+case "${name,,}" in *.pkg.tar.zst|*.pkg.tar.xz) ext=archpkg ;; esac
 ask() { zenity --question --width=440 --title="SK OS" --text="$1"; }
 info() { zenity --info --width=460 --title="SK OS" --text="$1"; }
 term() { x-terminal-emulator -e bash -c "$1; echo; read -p 'Press Enter to close'"; }
@@ -27,6 +28,7 @@ case "$ext" in
     fi ;;
   deb) exec gdebi-gtk "$f" ;;
   rpm) ask "$name is a Fedora/openSUSE package. Convert it with alien and install it?" && term "cd /tmp && sudo alien -i --scripts '$f'" ;;
+  archpkg) ask "$name is an Arch Linux package. Install it into the Arch box (Arch inside SK OS)?" && term "sk-os-arch file '$f'" ;;
   appimage) chmod +x "$f" && exec "$f" ;;
   jar) exec java -jar "$f" ;;
   flatpakref|flatpak|flatpakrepo) exec gnome-software --local-filename="$f" ;;

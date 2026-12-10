@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SK OS: Arch Linux inside SK OS (Distrobox + Podman). Ubuntu stays the steady base; the Arch box adds
+# Arch's newest packages and the AUR. Apps installed in it appear in the normal apps menu.
+#   sk-os-arch                open an Arch terminal (sets Arch up the first time)
+#   sk-os-arch install PKG..  install from Arch or the AUR, and add its apps to the menu
+#   sk-os-arch remove PKG..   remove (and take its apps off the menu)
+#   sk-os-arch update         update everything in the Arch box
+#   sk-os-arch run CMD..      run a command in the Arch box
+#   sk-os-arch file X.pkg.tar.zst   install an Arch package file
+#   sk-os-arch reset          delete the Arch box (your home folder is not touched)
+set -uo pipefail
+BOX=arch
+IMAGE=docker.io/library/archlinux:latest
+gui() { [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
+say() { if [ -t 1 ] || ! gui; then echo "$*"; else zenity --info --width=460 --title="Arch in SK OS" --text="$*" 2>/dev/null; fi; }
+# opened from the menu without a terminal: carry on inside one
+if [ ! -t 0 ] && gui && [ "${SKOS_IN_TERM:-}" != 1 ]; then
+  exec x-terminal-emulator -e env SKOS_IN_TERM=1 bash -c "$(printf '%q ' "$0" "$@"); echo; read -rp 'Press Enter to close'"
+fi
+command -v distrobox >/dev/null && command -v podman >/dev/null || { say "Distrobox and Podman aren't installed: sudo apt install distrobox podman"; exit 1; }
+
+have_box() { podman container exists "$BOX" 2>/dev/null; }
+inbox() { distrobox enter "$BOX" -- "$@"; }
+setup() {
+  have_box && return 0
+  echo "Setting up Arch Linux inside SK OS (first time only: about 600 MB to download)..."
+  distrobox create --yes --name "$BOX" --image "$IMAGE" || { say "Couldn't set up Arch (are you online?)"; exit 1; }
+  # yay: installs from Arch and the AUR with one command
+  inbox bash -lc '
+    set -e
+    sudo pacman -Syu --noconfirm --needed base-devel git
+    if ! command -v yay >/dev/null; then
+      d=$(mktemp -d); git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$d/yay-bin"
+      (cd "$d/yay-bin" && makepkg -si --noconfirm); rm -rf "$d"
+    fi' || { say "Arch is set up, but yay (the AUR helper) didn't install. Try: sk-os-arch reset"; exit 1; }
+  echo "Arch is ready."
+}
+# the .desktop files (menu entries) a package installed
+apps_of() { inbox bash -c 'pacman -Qlq "$@" 2>/dev/null | grep -E "^/usr/share/applications/[^/]+\.desktop$"' _ "$@"; }
+
+cmd="${1:-shell}"; shift 2>/dev/null || true
+case "$cmd" in
+  shell) setup; echo "This is Arch Linux inside SK OS. Install with: yay -S <name>   (exit to leave)"; exec distrobox enter "$BOX" ;;
+  install)
+    [ $# -gt 0 ] || { echo "usage: sk-os-arch install <package> [...]"; exit 1; }
+    setup
+    echo "Note: AUR packages are made by anyone - yay shows the build file before installing; read it if you aren't sure."
+    inbox yay -S --needed "$@" || exit 1
+    found=0
+    for d in $(apps_of "$@"); do inbox distrobox-export --app "$(basename "$d" .desktop)" >/dev/null 2>&1 && { echo "  + in the apps menu: $(basename "$d" .desktop)"; found=1; }; done
+    [ $found = 1 ] || echo "No menu entry for that: run it with  sk-os-arch run <command>"
+    ;;
+  remove)
+    setup
+    for d in $(apps_of "$@"); do inbox distrobox-export --app "$(basename "$d" .desktop)" --delete >/dev/null 2>&1 || true; done
+    inbox yay -Rns "$@" ;;
+  update) setup; inbox yay -Syu ;;
+  run) setup; exec distrobox enter "$BOX" -- "$@" ;;
+  file)
+    f="$(readlink -f "${1:?usage: sk-os-arch file <package.pkg.tar.zst>}")"; setup
+    inbox sudo pacman -U "$f" || exit 1
+    for d in $(inbox bash -c 'pacman -Qlpq "$1" | grep -E "^/?usr/share/applications/[^/]+\.desktop$"' _ "$f"); do
+      inbox distrobox-export --app "$(basename "$d" .desktop)" >/dev/null 2>&1 && echo "  + in the apps menu: $(basename "$d" .desktop)"; done ;;
+  reset)
+    read -rp "Delete the Arch box and everything installed in it? (your home folder is kept) [y/N] " a
+    [ "${a,,}" = y ] && distrobox rm --force "$BOX" ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
