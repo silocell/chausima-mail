@@ -72,8 +72,8 @@ cp $CF $CF.before-ctube
 python3 - "$CF" <<'PY'
 import sys, re
 p = sys.argv[1]; s = open(p).read()
-if "ctube-route" in s:
-    print("Caddy: CTube route already there"); sys.exit()
+# an older CTube route is replaced (re-running the installer updates it)
+s = re.sub(r"\t# ctube-route:.*?\n\t}\n", "", s, flags=re.S)
 m = re.search(r"(?m)^[ \t]*# sk-gallery-route", s) or re.search(r"(?m)^[ \t]*# chausima-search: only the JSON search answer from YaCy\n", s) or \
     re.search(r"(?m)^[^\n#]*hehs-live\.duckdns\.org[^\n]*\{[ \t]*\n", s)
 if not m:
@@ -83,9 +83,7 @@ add = """\t# ctube-route: CTube search (ctube.py)
 \t\theader Access-Control-Allow-Origin "*"
 \t\t@opt method OPTIONS
 \t\trespond @opt 204
-\t\t@get method GET
-\t\treverse_proxy @get 127.0.0.1:8746
-\t\trespond 405
+\t\treverse_proxy 127.0.0.1:8746
 \t}
 """
 pos = m.start() if "#" in m.group(0)[:30] else m.end()
