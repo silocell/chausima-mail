@@ -2,99 +2,196 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in · HWL Systems</title>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%2317245c'/%3E%3Cpath d='M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#F5F5F7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23111113'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round' d='M9 12V36M9 24H19.5M19.5 12V36L25.25 20 31 36V12M31 36H39.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-:root{--bg:#F5F5F7;--card:#FFFFFF;--ink:#111113;--text:#1D1D1F;--soft:#6E6E73;--line:#E3E3E8;--blue:#111113;--bad:#C4301F;
-  --font:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#0C0C0E;--card:#17171A;--ink:#F5F5F7;--text:#E5E5EA;--soft:#A1A1A8;--line:#2C2C31;--blue:#F5F5F7;--bad:#FF8A75;color-scheme:dark}}
+/* HWL Systems sign-in. Ideas from Google (two columns, one question at a time, remembers your account),
+   Discord (sign in with your phone instead of typing), Notion and Spotify (one-tap sign-in first),
+   Duolingo (Forgot sits in the password box). It fits on one screen: nothing to scroll. */
+:root{--bg:#F5F5F7;--card:#FFFFFF;--ink:#111113;--text:#1D1D1F;--soft:#6E6E73;--line:#E3E3E8;--line2:#D2D2D7;--hover:#F2F2F5;--bad:#C4301F;
+  --lead:#111113;--lead2:#2A2A30;--font:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0C0C0E;--card:#17171A;--ink:#F5F5F7;--text:#E5E5EA;--soft:#A1A1A8;--line:#2C2C31;--line2:#3A3A40;--hover:#202024;--bad:#FF8A75;color-scheme:dark}}
+body[data-lead=launchpad]{--lead:#3554D1;--lead2:#2A44B0}
+body[data-lead=chausima]{--lead:#E0432E;--lead2:#B8321F}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 var(--font)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.45 var(--font);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 16px}
-.card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:36px 34px 30px;box-shadow:0 10px 40px rgba(23,36,92,.08)}
-.mark{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);letter-spacing:-.01em;margin-bottom:22px}
-.mark svg{width:34px;height:34px}
-h1{font-size:1.65rem;line-height:1.2;margin:0 0 6px;color:var(--ink);font-weight:700}
-.to{color:var(--soft);margin:0 0 24px}
-.to b{color:var(--text)}
-.btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font:600 1rem var(--font);cursor:pointer;text-decoration:none;margin:0 0 10px;padding:0 16px}
-.btn:hover{border-color:var(--soft)}
-.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.btn svg{width:20px;height:20px;flex:none}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--bg)}
-.btn:disabled{opacity:.6;cursor:default}
-.or{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:.9rem;margin:16px 0}
-.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-label{display:block;font-weight:600;font-size:.92rem;margin:0 0 6px;color:var(--ink)}
-input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--card);color:var(--text);margin:0 0 14px}
-.err{color:var(--bad);font-weight:600;min-height:1.2em;margin:4px 0 0}
-.small{color:var(--soft);font-size:.88rem;margin:14px 0 0}
-.small a{color:var(--blue);font-weight:600}
-.which{display:flex;gap:6px;background:var(--bg);border-radius:12px;padding:4px;margin:0 0 16px}
-.which button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font:600 .9rem var(--font);color:var(--soft);cursor:pointer}
-.which button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-footer{margin-top:22px;color:var(--soft);font-size:.85rem;text-align:center}
-footer b{color:var(--ink)}
-@media (max-width:480px){.card{padding:28px 20px 24px;border-radius:20px}h1{font-size:1.45rem}}
-</style>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="https://chausima.com/type.css?v=1"><script src="https://chausima.com/skicons.js?v=1" defer></script>
-</head>
-<body>
-<main>
-  <section class="card" aria-labelledby="h">
-    <div class="mark">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#17245c"/><path d="M9 22V10m0 6h7m0-6v12m4-12 2 12 2-7 2 7 2-12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      HWL Systems
-    </div>
-    <h1 id="h">Sign in</h1>
-    <p class="to" id="to">to continue</p>
+main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:20px}
+.shell{width:100%;max-width:980px;display:grid;grid-template-columns:1fr 1.05fr;background:var(--card);border-radius:28px;overflow:hidden;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 24px 60px -30px rgba(0,0,0,.25);min-height:min(560px,calc(100dvh - 40px))}
 
-    <div id="choose">
-      <button class="btn" id="ms" type="button">
-        <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>
-        Continue with Microsoft
-      </button>
-      <button class="btn" id="gg" type="button">
-        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-        Continue with Google
-      </button>
-      <div class="or">or</div>
-      <div class="which" id="which" role="group" aria-label="Which account">
-        <button type="button" data-k="launchpad" aria-pressed="true">Launchpad account</button>
-        <button type="button" data-k="chausima" aria-pressed="false">Chausima account</button>
+/* left: who you're signing in to */
+.side{position:relative;overflow:hidden;background:var(--lead);color:#fff;padding:36px 38px;display:flex;flex-direction:column}
+.side .mk{width:54px;height:54px;border-radius:13px;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.side .mk svg{width:54px;height:54px;display:block}
+.side .hi{margin:28px 0 6px;font-weight:500;opacity:.78}
+.side h1{margin:0;font-size:clamp(2rem,3.4vw,2.6rem);line-height:1.04;letter-spacing:-.035em;font-weight:700}
+.side .to{margin:12px 0 0;font-size:1.05rem;opacity:.86;max-width:22ch}
+.side .to b{opacity:1;font-weight:600}
+.family{margin-top:auto;display:flex;align-items:center;gap:10px;font-size:.86rem;opacity:.9;position:relative;z-index:1}
+.family .ics{display:flex}
+.family .ics{gap:6px}.family .ics svg{width:26px;height:26px;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.45)}
+.family span{margin-left:6px}
+/* a big, quiet copy of the mark, half off the edge */
+.ghost{position:absolute;right:-90px;bottom:-110px;width:330px;height:330px;opacity:.13;transform:rotate(-12deg);animation:drift 14s ease-in-out infinite alternate;pointer-events:none}
+.ghost svg{width:100%;height:100%}
+.ghost svg rect:first-of-type{fill:transparent}
+@keyframes drift{to{transform:rotate(-4deg) translate(-14px,-10px)}}
+@media (prefers-reduced-motion:reduce){.ghost{animation:none}}
+
+/* right: the form, one question at a time */
+.form{padding:36px 40px 26px;display:flex;flex-direction:column}
+.step{display:flex;flex-direction:column;gap:10px}
+.form>.step,.form>.busy{margin-top:auto}
+.btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;border-radius:999px;border:1px solid var(--line2);background:var(--card);color:var(--text);font:600 .98rem var(--font);cursor:pointer;text-decoration:none;padding:0 18px;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--hover)}
+.btn svg{width:19px;height:19px;flex:none}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.btn.primary:hover{opacity:.88;background:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,input:focus-visible,.link:focus-visible,.acct:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.or{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:.86rem;margin:6px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.field{position:relative}
+.field label{position:absolute;left:16px;top:6px;font-size:.74rem;font-weight:600;color:var(--soft);pointer-events:none}
+.field input{width:100%;height:56px;border:1px solid var(--line2);border-radius:14px;padding:20px 16px 4px;font:500 1rem var(--font);background:var(--card);color:var(--text)}
+.field input#pass{padding-right:132px}
+.field input:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.field .in{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:2px}
+.field .in button,.field .in a{border:0;background:none;color:var(--soft);font:600 .82rem var(--font);padding:8px 8px;border-radius:8px;cursor:pointer;text-decoration:none}
+.field .in button:hover,.field .in a:hover{color:var(--ink);background:var(--hover)}
+.acct{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;text-align:left;color:var(--text);font:inherit}
+.acct:hover{background:var(--hover)}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--lead);color:#fff;font-weight:700;flex:none}
+.acct b{display:block;font-size:.95rem;color:var(--ink)}.acct small{color:var(--soft);font-size:.84rem;word-break:break-all}
+.acct .chev{margin-left:auto;color:var(--soft)}
+.title{margin:0 0 4px;font-size:1.25rem;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.sub{margin:0 0 8px;color:var(--soft);font-size:.92rem}
+.err{color:var(--bad);font-weight:600;font-size:.9rem;min-height:1.3em;margin:2px 0 0}
+.foot{margin-top:auto;padding-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.86rem;color:var(--soft)}
+.link{border:0;background:none;padding:0;font:600 .86rem var(--font);color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
+.busy{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;flex:1;color:var(--soft);text-align:center}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* sign in with your phone */
+.code{display:flex;gap:6px;justify-content:center;margin:4px 0}
+.code span{width:38px;height:48px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:10px;font:700 1.4rem var(--font);color:var(--ink)}
+.qr{width:132px;height:132px;margin:4px auto 0;padding:8px;background:#fff;border-radius:14px;border:1px solid var(--line)}
+.qr svg{width:100%;height:100%;display:block}
+.qnote{text-align:center;color:var(--soft);font-size:.86rem;margin:0}
+
+@media (max-width:760px){
+  main{padding:0;place-items:stretch}
+  .shell{grid-template-columns:1fr;border-radius:0;border:0;min-height:100dvh;box-shadow:none}
+  .side{padding:22px 22px 24px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:0 14px}
+  .side .mk,.side .mk svg{width:44px;height:44px}
+  .side .hi{display:none}
+  .side h1{font-size:1.6rem;margin:0}
+  .side .to{flex-basis:100%;margin:10px 0 0;max-width:none;font-size:.98rem}
+  .family{display:none}
+  .ghost{width:200px;height:200px;right:-60px;bottom:-80px}
+  .form{padding:22px 22px 18px}
+}
+@media (max-height:620px) and (min-width:761px){.side{padding:26px 30px}.form{padding:24px 32px 18px}.side .hi{margin-top:16px}}
+</style>
+</head>
+<body data-lead="hwl">
+<main>
+  <div class="shell">
+    <aside class="side" aria-hidden="false">
+      <span class="mk" id="mk"></span>
+      <p class="hi" id="hi">Hello</p>
+      <h1 id="h">Sign in</h1>
+      <p class="to" id="to">to continue</p>
+      <div class="family" id="family"></div>
+      <div class="ghost" id="ghost" aria-hidden="true"></div>
+    </aside>
+
+    <section class="form" aria-labelledby="h">
+      <!-- 1: how do you want to sign in? -->
+      <div class="step" id="sChoose">
+        <button class="acct" id="known" type="button" hidden>
+          <span class="av" id="knownAv"></span>
+          <span><b id="knownName"></b><small id="knownMail"></small></span>
+          <span class="chev" aria-hidden="true">&rsaquo;</span>
+        </button>
+        <button class="btn" id="ms" type="button">
+          <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>
+          Continue with Microsoft
+        </button>
+        <button class="btn" id="gg" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          Continue with Google
+        </button>
+        <div class="or">or</div>
+        <form id="userForm" class="step" novalidate>
+          <div class="field">
+            <label for="user" id="userLabel">Email or Chausima username</label>
+            <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+          </div>
+          <button class="btn primary" id="next" type="submit">Continue</button>
+        </form>
+        <p class="err" id="err1" role="alert"></p>
       </div>
-      <form id="pwForm" novalidate>
-        <label for="user" id="userLabel">Email</label>
-        <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email">
-        <label for="pass">Password</label>
-        <input id="pass" type="password" autocomplete="current-password">
+
+      <!-- 2: your password -->
+      <form class="step" id="sPass" novalidate hidden>
+        <p class="title">Enter your password</p>
+        <button class="acct" id="who" type="button" title="Use a different account">
+          <span class="av" id="whoAv"></span>
+          <span><b id="whoKind"></b><small id="whoMail"></small></span>
+          <span class="chev" aria-hidden="true">Change</span>
+        </button>
+        <input type="text" id="userEcho" autocomplete="username" hidden>
+        <div class="field">
+          <label for="pass">Password</label>
+          <input id="pass" name="password" type="password" autocomplete="current-password" enterkeyhint="go">
+          <span class="in"><button type="button" id="show" aria-pressed="false">Show</button><a id="forgot" href="#">Forgot?</a></span>
+        </div>
         <button class="btn primary" id="go" type="submit">Sign in</button>
         <p class="err" id="err" role="alert"></p>
       </form>
-      <p class="small" id="links"></p>
-    </div>
-    <p class="err" id="busy" hidden></p>
-  </section>
-  <footer><b>Developed by Chausima, HWL Systems</b><br>One sign-in for the Homework Launchpad and Chausima apps.</footer>
+
+      <!-- sign in with your phone (like Discord): approve a code on a device that's already signed in -->
+      <div class="step" id="sCode" hidden>
+        <p class="title">Sign in with your phone</p>
+        <p class="sub" id="codeSub">On a phone or tablet where you're signed in to the Homework Launchpad, scan this or open Quick sign-in and type the code.</p>
+        <div class="qr" id="qr" hidden></div>
+        <div class="code" id="code" aria-live="polite"></div>
+        <p class="qnote" id="codeTime"></p>
+        <p class="err" id="errCode" role="alert"></p>
+      </div>
+
+      <div class="busy" id="busy" hidden><div class="spin" aria-hidden="true"></div><span id="busyText"></span></div>
+
+      <div class="foot" id="foot">
+        <button class="link" type="button" id="toCode">Sign in with your phone</button>
+        <button class="link" type="button" id="back" hidden>Other ways to sign in</button>
+        <span id="help"></span>
+      </div>
+    </section>
+  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js"></script>
 <script>
 /* HWL Systems sign-in (auth.chausima.com): one sign-in page for every app made by HWL Systems.
-   ?next=<address>  a Launchpad or Chausima app that uses Launchpad accounts: sign in here (Microsoft, Google, or email
-                    and password), then go back there already signed in. Only civilinitiatives.org and chausima.com
-                    addresses are allowed as next.
+   ?next=<address>  a Launchpad or Chausima app that uses Launchpad accounts: sign in here (Microsoft, Google, email
+                    and password, or a code approved on another device), then go back there already signed in. Only
+                    civilinitiatives.org and chausima.com addresses are allowed as next.
    ?sso=<request>   "Sign in with Chausima" (Chausima ID) for Chausima tools like the Suite: sign in with Microsoft or
                     Google (your Launchpad account, linked to a Chausima account) or a Chausima username and password,
-                    then continue to the app. For Launchpad apps, "Chausima account" means a Chausima Mail address
-                    (checked by the chausima-login function),
-                    then continue to the app. */
+                    then continue to the app. A typed address picks the account kind by itself: a Chausima address or
+                    a plain username is a Chausima account, any other email is a Launchpad account.
+   Remembers only the last address used on this device (never a password), like Google's account chooser. */
 (function () {
   "use strict";
+  var MARKS = {"launchpad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#3554D1\"/><path fill=\"#FFFFFF\" stroke=\"#FFFFFF\" stroke-width=\"2\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" d=\"M24 7 34 17V40L24 33.5 14 40V17ZM24 17.8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z\"/></svg>", "hwl": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#111113\"/><path fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"4.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9 12V36M9 24H19.5M19.5 12V36L25.25 20 31 36V12M31 36H39.5\"/><rect class=\"edge\" x=\".6\" y=\".6\" width=\"46.8\" height=\"46.8\" rx=\"10.4\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\".2\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg>", "chausima": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#E0432E\"/><path fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"6\" d=\"M33.2 15.6A12.5 12.5 0 1 0 33.2 32.4\"/><rect x=\"29.5\" y=\"20.5\" width=\"7\" height=\"7\" rx=\"1.6\" fill=\"#FFFFFF\"/></svg>", "spire": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#111113\"/><path fill=\"#FFFFFF\" stroke=\"#FFFFFF\" stroke-width=\"1\" stroke-linejoin=\"round\" d=\"M24 6.5 29.6 32H18.4Z\"/><rect x=\"14.5\" y=\"35\" width=\"19\" height=\"5.5\" rx=\"1.6\" fill=\"#E0432E\"/><rect class=\"edge\" x=\".6\" y=\".6\" width=\"46.8\" height=\"46.8\" rx=\"10.4\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\".2\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg>"};
   var API = "https://auth.chausima.com";
   var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkyODMyMjkwLCJleHAiOjIxMDgxOTIyOTB9.7gFhQa5RBwVtiOPLO7Qf2-aVEbkd5xgpLiN1J06Gybo";
   var ID = API + "/chausima-id";
@@ -116,39 +213,87 @@ footer b{color:var(--ink)}
     } catch (e) { return null; }
   }
   var next = safeNext(q.get("next") || "") || (sso ? null : "https://civilinitiatives.org/");
-  var app = "your apps";
+  var app = "your apps", host = "";
   if (sso) { try { app = JSON.parse(atob(sso.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).app || "the app"; } catch (e) { app = "the app"; } }
-  else if (q.get("next")) { try { var h = new URL(next).hostname.replace(/^www\./, ""); app = NAMES[h] || h; } catch (e) {} }
+  else if (q.get("next")) { try { host = new URL(next).hostname.replace(/^www\./, ""); app = NAMES[host] || host; } catch (e) {} }
+
+  /* the left side takes the look of the app you're going to */
+  var lead = sso || /chausima\.com$/.test(host) && host !== "auth.chausima.com" ? "chausima" : /civilinitiatives\.org$/.test(host) || !q.get("next") ? "launchpad" : "hwl";
+  document.body.dataset.lead = lead;
+  var LEADC = { launchpad: "#3554D1", chausima: "#E0432E", hwl: "#111113" };
+  document.querySelector('meta[name="theme-color"]').content = LEADC[lead];
+  $("mk").innerHTML = MARKS[lead];
+  $("ghost").innerHTML = MARKS[lead];
+  var hr = new Date().getHours();
+  $("hi").textContent = hr < 5 ? "Up late?" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   $("to").innerHTML = "to continue to <b></b>"; $("to").querySelector("b").textContent = app;
+  $("family").innerHTML = '<span class="ics">' + MARKS.launchpad + MARKS.chausima + MARKS.spire + MARKS.hwl + '</span><span>One sign-in for every HWL Systems app</span>';
 
   var sb = null;
   try { sb = window.supabase.createClient(API, ANON, { auth: { flowType: "implicit", persistSession: true, autoRefreshToken: false, detectSessionInUrl: true, storageKey: "hwl-signin" } }); } catch (e) {}
 
-  /* which kind of password account */
-  var kind = sso ? "chausima" : "launchpad";
-  function setKind(k) {
-    kind = k;
-    document.querySelectorAll("#which button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === k)); });
-    var mail = k === "chausima" && !sso;  /* Launchpad apps: a Chausima Mail address; Chausima tools: a Chausima username */
-    $("userLabel").textContent = k === "chausima" ? (mail ? "Chausima address" : "Chausima username") : "Email";
-    $("user").setAttribute("inputmode", k === "chausima" ? "text" : "email");
-    $("user").placeholder = k === "chausima" ? (mail ? "name@chausima.com" : "yourname") : "you@school.uk";
-    $("err").textContent = "";
-    var l = $("links"); l.textContent = "";
-    if (k === "chausima" && !sso) {
-      l.textContent = "Use your Chausima Mail address and password.";
-    } else if (k === "chausima") {
-      var a = document.createElement("a"); a.href = "https://chausima.com/account/" + (sso ? "?sso=" + encodeURIComponent(sso) : ""); a.textContent = "Create a Chausima account";
-      l.appendChild(document.createTextNode("No Chausima account? ")); l.appendChild(a);
-    } else {
-      l.textContent = "At school? Use Continue with Microsoft. Forgot your password? Sign in on the Homework Launchpad to reset it.";
-    }
-  }
-  $("which").addEventListener("click", function (e) { var b = e.target.closest("button[data-k]"); if (b) setKind(b.dataset.k); });
-  setKind(kind);
+  /* which kind of password account: worked out from what was typed */
+  var kind = "launchpad", who = "";
+  function kindOf(u) { return u.indexOf("@") < 0 || /@chausima\.com$/i.test(u) ? "chausima" : "launchpad"; }
+  function initial(u) { var n = u.replace(/@.*/, ""); return ((n.replace(/[^a-z]/ig, "") || n).charAt(0) || "?").toUpperCase(); }
 
-  function busy(t) { $("busy").hidden = !t; $("busy").textContent = t || ""; $("choose").hidden = !!t; }
-  function fail(t) { busy(""); $("err").textContent = t; }
+  var STEPS = ["sChoose", "sPass", "sCode"];
+  function show(step) {
+    STEPS.forEach(function (s) { $(s).hidden = s !== step; });
+    $("busy").hidden = true;
+    $("toCode").hidden = step !== "sChoose" || !!sso;
+    $("back").hidden = step === "sChoose";
+    if (step !== "sCode") quickStop();
+    var f = step === "sPass" ? $("pass") : step === "sChoose" ? $("user") : null;
+    if (f && window.matchMedia("(pointer:fine)").matches) setTimeout(function () { f.focus(); }, 30);
+  }
+  function busy(t) {
+    if (!t) { $("busy").hidden = true; return; }
+    STEPS.forEach(function (s) { $(s).hidden = true; }); $("busy").hidden = false; $("busyText").textContent = t;
+    $("toCode").hidden = true; $("back").hidden = true;
+  }
+  function fail(t) { show(who ? "sPass" : "sChoose"); (who ? $("err") : $("err1")).textContent = t; }
+
+  function helpText() {
+    $("help").textContent = sso ? "" : "At school? Use Continue with Microsoft.";
+    if (sso) { var a = document.createElement("a"); a.className = "link"; a.href = "https://chausima.com/account/?sso=" + encodeURIComponent(sso); a.textContent = "Create a Chausima account"; $("help").appendChild(a); }
+  }
+  helpText();
+
+  /* step 1 -> 2 */
+  function toPassword(u) {
+    who = u; kind = kindOf(u);
+    $("whoAv").textContent = initial(u);
+    $("whoKind").textContent = kind === "chausima" ? "Chausima account" : "Launchpad account";
+    $("whoMail").textContent = kind === "chausima" && u.indexOf("@") < 0 && !sso ? u + "@chausima.com" : u;
+    $("userEcho").value = u; $("pass").value = ""; $("err").textContent = "";
+    $("forgot").href = kind === "chausima" ? "https://chausima.com/account/" : "https://civilinitiatives.org/";
+    $("forgot").title = kind === "chausima" ? "Reset it from your Chausima account" : "Reset it on the Homework Launchpad";
+    show("sPass");
+  }
+  $("userForm").addEventListener("submit", function (e) {
+    e.preventDefault(); $("err1").textContent = "";
+    var u = $("user").value.trim();
+    if (!u) return ($("err1").textContent = "Type your email or Chausima username.");
+    toPassword(u);
+  });
+  $("who").addEventListener("click", function () { who = ""; show("sChoose"); });
+  $("back").addEventListener("click", function () { who = ""; show("sChoose"); });
+  $("show").addEventListener("click", function () {
+    var on = $("pass").type === "password"; $("pass").type = on ? "text" : "password";
+    this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); $("pass").focus();
+  });
+
+  /* the last account used on this device, like Google's "Choose an account" */
+  var last = null;
+  try { last = JSON.parse(localStorage.getItem("hwl.last") || "null"); } catch (e) {}
+  if (last && last.u) {
+    $("known").hidden = false; $("knownAv").textContent = initial(last.u);
+    $("knownName").textContent = "Continue as " + last.u.replace(/@.*/, "");
+    $("knownMail").textContent = last.u;
+    $("known").addEventListener("click", function () { $("user").value = last.u; toPassword(last.u); });
+  }
+  function remember(u) { try { localStorage.setItem("hwl.last", JSON.stringify({ u: u })); } catch (e) {} }
 
   /* Chausima ID: an approved sign-in goes back to the app */
   function idCall(path, body, tok) {
@@ -173,11 +318,19 @@ footer b{color:var(--ink)}
     busy("Signing you in to " + app + "…");
     location.replace(next + "#" + h.toString());
   }
+  /* a Launchpad session, from any route, finishes here */
+  function finishLaunchpad(session) {
+    if (sso) return idCall("/launchpad", { token: session.access_token }).then(function (j) {
+      sb.auth.signOut({ scope: "local" }).catch(function () {});
+      return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that Launchpad account here.");
+    });
+    handBack(session);
+  }
 
   /* Microsoft / Google */
   function oauth(provider) {
     if (!sb) return fail("Can't reach the sign-in service. Check your connection.");
-    $("err").textContent = "";
+    $("err1").textContent = "";
     var back = sso ? location.origin + "/?sso=" + encodeURIComponent(sso) : next;
     var opts = { redirectTo: back }; if (provider === "azure") opts.scopes = "email";
     busy("Opening " + (provider === "azure" ? "Microsoft" : "Google") + "…");
@@ -189,50 +342,99 @@ footer b{color:var(--ink)}
   $("gg").addEventListener("click", function () { oauth("google"); });
 
   /* email / username and password */
-  $("pwForm").addEventListener("submit", function (e) {
+  $("sPass").addEventListener("submit", function (e) {
     e.preventDefault();
-    var u = $("user").value.trim(), p = $("pass").value;
-    if (!u || !p) return fail("Type your " + (kind === "chausima" ? "username" : "email") + " and password.");
+    var u = who, p = $("pass").value;
+    if (!p) return ($("err").textContent = "Type your password.");
     $("go").disabled = true; $("err").textContent = "";
+    function done() { $("go").disabled = false; }
     if (kind === "chausima" && sso) {
       idCall("/login", { username: u, password: p }).then(function (j) {
-        $("go").disabled = false;
+        done();
         if (!j.ok) return fail(j.reason || "That username and password don't match.");
-        $("pass").value = "";
+        $("pass").value = ""; remember(u);
         return approve(j.token);
       });
     } else if (kind === "chausima") {
-      if (!sb) { $("go").disabled = false; return fail("Can't reach the sign-in service. Check your connection."); }
+      if (!sb) { done(); return fail("Can't reach the sign-in service. Check your connection."); }
       if (u.indexOf("@") < 0) u += "@chausima.com";
       fetch(API + "/functions/v1/chausima-login", { method: "POST",
         headers: { "content-type": "application/json", apikey: ANON, Authorization: "Bearer " + ANON },
         body: JSON.stringify({ email: u, password: p }) })
       .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
       .then(function (j) {
-        if (!j || !j.ok) { $("go").disabled = false; return fail((j && j.reason) || "That address and password don't match."); }
+        if (!j || !j.ok) { done(); return fail((j && j.reason) || "That address and password don't match."); }
         return sb.auth.verifyOtp({ token_hash: j.token_hash, type: "email" }).then(function (r) {
-          $("go").disabled = false; $("pass").value = "";
+          done(); $("pass").value = "";
           if (r.error || !r.data || !r.data.session) return fail("Couldn't finish signing in. Try again.");
-          handBack(r.data.session);
+          remember(who); handBack(r.data.session);
         });
       })
-      .catch(function () { $("go").disabled = false; fail("Can't reach the sign-in service. Check your connection."); });
+      .catch(function () { done(); fail("Can't reach the sign-in service. Check your connection."); });
     } else {
-      if (!sb) { $("go").disabled = false; return fail("Can't reach the sign-in service. Check your connection."); }
+      if (!sb) { done(); return fail("Can't reach the sign-in service. Check your connection."); }
       sb.auth.signInWithPassword({ email: u, password: p }).then(function (r) {
-        $("go").disabled = false;
+        done();
         if (r.error || !r.data || !r.data.session) return fail(r.error && /invalid/i.test(r.error.message) ? "That email and password don't match." : (r.error ? r.error.message : "Couldn't sign in."));
-        $("pass").value = "";
-        if (sso) return idCall("/launchpad", { token: r.data.session.access_token }).then(function (j) {
-          sb.auth.signOut({ scope: "local" }).catch(function () {});
-          return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that Launchpad account here.");
-        });
-        handBack(r.data.session);
+        $("pass").value = ""; remember(u);
+        finishLaunchpad(r.data.session);
       });
     }
   });
 
+  /* sign in with your phone: the Launchpad's Quick sign-in, approved on a device that's already signed in */
+  var quick = { poll: null, until: 0, timer: null, lib: null };
+  function quickStop() { clearTimeout(quick.timer); quick.timer = null; quick.poll = null; }
+  function quickCall(body) {
+    return sb.functions.invoke("quicklogin", { body: body }).then(function (r) {
+      if (r.data) return r.data;
+      var ctx = r.error && r.error.context;
+      return (ctx && ctx.json ? ctx.json() : Promise.resolve(null)).then(function (x) { return x || { error: "Can't reach the server." }; }, function () { return { error: "Can't reach the server." }; });
+    }, function () { return { error: "Can't reach the server." }; });
+  }
+  function drawQr(link) {
+    function draw() { try { var g = window.qrcode(0, "M"); g.addData(link); g.make(); $("qr").innerHTML = g.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $("qr").hidden = false; } catch (e) { $("qr").hidden = true; } }
+    if (window.qrcode) return draw();
+    if (!quick.lib) { quick.lib = document.createElement("script"); quick.lib.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; quick.lib.onload = draw; document.head.appendChild(quick.lib); }
+  }
+  function quickStart() {
+    if (!sb) return ($("errCode").textContent = "Can't reach the sign-in service.");
+    show("sCode"); $("errCode").textContent = ""; $("code").textContent = ""; $("qr").hidden = true; $("codeTime").textContent = "Getting a code…";
+    quickCall({ action: "start" }).then(function (d) {
+      if (!d || !d.code) { $("codeTime").textContent = ""; $("errCode").textContent = (d && d.error) || "Phone sign-in isn't working just now. Use another way."; return; }
+      quick.poll = d.poll; quick.until = Date.now() + (d.expires_in || 300) * 1000;
+      $("code").setAttribute("aria-label", "Your code: " + d.code.split("").join(" "));
+      d.code.split("").forEach(function (c) { var s = document.createElement("span"); s.textContent = c; $("code").appendChild(s); });
+      drawQr("https://civilinitiatives.org/?quick=" + d.code);
+      quickTick();
+    });
+  }
+  function quickTick() {
+    if (!quick.poll) return;
+    var left = Math.round((quick.until - Date.now()) / 1000);
+    if (left <= 0) { quickStop(); $("code").textContent = ""; $("qr").hidden = true; $("codeTime").innerHTML = 'That code ran out. <button class="link" type="button" id="again">Get a new one</button>'; $("again").onclick = quickStart; return; }
+    $("codeTime").textContent = "Waiting for you to approve it · " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    if (document.hidden) { quick.timer = setTimeout(quickTick, 2500); return; }
+    var mine = quick.poll;
+    quickCall({ action: "poll", poll: mine }).then(function (d) {
+      if (quick.poll !== mine) return;
+      if (d && d.status === "approved" && d.token_hash) {
+        quickStop(); busy("Approved! Signing you in…");
+        return sb.auth.verifyOtp({ token_hash: d.token_hash, type: "magiclink" }).then(function (r) {
+          if (r.error || !r.data || !r.data.session) { show("sCode"); $("errCode").textContent = "That didn't work. Get a new code or sign in another way."; return; }
+          if (r.data.user && r.data.user.email) remember(r.data.user.email);
+          finishLaunchpad(r.data.session);
+        });
+      }
+      if (d && d.status === "denied") { quickStop(); $("code").textContent = ""; $("qr").hidden = true; $("codeTime").textContent = ""; $("errCode").textContent = "That code was turned down on the other device."; return; }
+      if (d && (d.status === "expired" || d.status === "failed")) { quick.until = 0; }
+      quick.timer = setTimeout(quickTick, 2500);
+    });
+  }
+  $("toCode").addEventListener("click", quickStart);
+
   /* coming back from Microsoft or Google (Chausima tools): link to a Chausima account, then continue */
+  show("sChoose");
   if (sso && sb && /access_token=|error=/.test(location.hash)) {
     busy("Finishing signing in…");
     var err = new URLSearchParams(location.hash.slice(1)).get("error_description");
