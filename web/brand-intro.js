@@ -9,7 +9,7 @@
   const SCENES = {
     chausima: {
       bg: "#ffffff", ink: "#9aa3ad", main: "#c8312b", on: "#ffffff", word: "CHAUSIMA", sub: "MAIL", size: 150,
-      font: "'Atkinson Hyperlegible', 'Segoe UI', Arial, sans-serif",
+      font: "Inter, 'Segoe UI', Arial, sans-serif",
       art: `
         <g class="sk" id="bi-subject" transform="translate(500 270)">
           <circle r="150" class="ln"/><circle r="104" class="ln"/>
@@ -23,8 +23,8 @@
       fly: [{ transform: "translate(500px,270px)" }, { transform: "translate(2300px,-200px) rotate(14deg) scale(.45)" }]
     },
     site: {
-      bg: "#fdfdf8", ink: "#9aa3ad", main: "#1f3a93", on: "#ffffff", word: "CHAUSIMA", sub: "BY HWL SYSTEMS", size: 150,
-      font: "'Bricolage Grotesque', 'Atkinson Hyperlegible', 'Segoe UI', Arial, sans-serif",
+      bg: "#FAFAFB", ink: "#9aa3ad", main: "#1f3a93", on: "#ffffff", word: "CHAUSIMA", sub: "BY HWL SYSTEMS", size: 150,
+      font: "'Bricolage Grotesque', Inter, 'Segoe UI', Arial, sans-serif",
       art: `
         <g class="sk" id="bi-subject" transform="translate(500 290)">
           <path class="ln" d="M0 -110 C-60 -130 -140 -125 -190 -100 L-190 120 C-140 95 -60 90 0 110 Z"/>
