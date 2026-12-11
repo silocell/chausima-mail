@@ -222,7 +222,7 @@ dialog#write.dragging .wform{outline:3px dashed var(--blue,#1f4fd8);outline-offs
 .msgs li{position:relative;border-bottom:1px solid var(--rowline)}
 .msgs .row{width:100%;border:0;background:transparent;text-align:left;display:grid;grid-template-columns:40px 1fr auto;column-gap:14px;row-gap:0;padding:12px 14px 12px 16px;align-items:start;position:relative}
 .msgs .row:hover{background:var(--hover)}
-.msgs .row[aria-current="true"]{background:var(--compose)}
+.msgs .row[aria-current="true"]{background:var(--red-wash);box-shadow:inset 3px 0 0 var(--red)}
 .msgs .row .avatar{grid-row:1/4;width:40px;height:40px;font-size:17px;margin-top:2px}
 .msgs .who{grid-column:2;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msgs .when{grid-column:3;font-size:13px;color:var(--soft);white-space:nowrap;padding-top:2px}
@@ -372,6 +372,48 @@ h1,h2,.brand span,#listTitle{font-family:"Fraunces",Georgia,serif;font-weight:60
 .brand span{font-size:22px}
 #listTitle{font-size:28px;text-transform:none;letter-spacing:-.02em;color:var(--ink)}
 .btn.main,#wSend{border-radius:999px}
+
+/* tabs, chips, quick replies, reminders, command bar */
+.tabs{display:flex;gap:2px;padding:6px 10px 0;background:var(--card);border-bottom:1px solid var(--rowline,var(--line))}
+.tabs button{display:flex;align-items:center;gap:8px;flex:1;max-width:220px;padding:10px 12px;border:0;background:none;color:var(--soft);font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;border-radius:8px 8px 0 0}
+.tabs button svg{width:18px;height:18px}
+.tabs button:hover{background:var(--hover,rgba(0,0,0,.04))}
+.tabs button[aria-selected=true]{color:var(--ink,var(--text));border-bottom-color:#C2412D}
+.tabs .n{margin-left:auto;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#C2412D;color:#FFFCF6}
+.tabs [data-tab=updates] .n{background:#33408F}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--rowline,var(--line))}
+.chips .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.chips .chip svg{width:14px;height:14px}
+.chips .chip.on{background:#F6DCD4;border-color:#C2412D;color:#9E3121}
+.chips .chip.ghost{border-style:dashed;color:var(--soft)}
+[data-theme=dark] .chips .chip.on{background:#3A1F1C;color:#F6DCD4}
+.pinmark{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:#C2412D}
+.remtag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 7px;margin-right:6px;border-radius:99px;background:#E39B2D;color:#1F1A2E;vertical-align:1px}
+.smart{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}
+.sr-chip{padding:8px 16px;border-radius:99px;border:1px solid #33408F;background:none;color:#33408F;font:inherit;font-weight:600;cursor:pointer}
+.sr-chip:hover{background:#33408F;color:#FFFCF6}
+[data-theme=dark] .sr-chip{border-color:#9AA4E0;color:#C9CEF2}
+.toolbar{position:relative}
+.remindpop{position:absolute;right:8px;top:calc(100% + 6px);z-index:30;width:270px;padding:8px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 18px 40px rgba(31,26,46,.18)}
+.remindpop .rp-h{margin:4px 8px 6px;font-weight:700;font-size:13px;color:var(--soft)}
+.remindpop button{display:flex;justify-content:space-between;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:var(--text);font:inherit;cursor:pointer;text-align:left}
+.remindpop button:hover,.remindpop button:focus-visible{background:var(--hover,rgba(0,0,0,.05))}
+.remindpop time{color:var(--soft);font-size:13px}
+.remindpop .rp-pick{display:grid;gap:4px;margin:6px 10px 4px;font-size:13px;color:var(--soft)}
+.remindpop input{font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text)}
+.remindpop .rp-go{justify-content:center;margin-top:6px;background:#C2412D;color:#FFFCF6;font-weight:700}
+.remindpop .rp-go:hover{background:#9E3121}
+.mpal{position:fixed;inset:0;z-index:100;display:grid;place-items:start center;padding-top:12vh;background:rgba(31,26,46,.35)}
+.mp-box{width:min(560px,92vw);border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 70px rgba(31,26,46,.3);overflow:hidden}
+.mp-box input{width:100%;box-sizing:border-box;padding:16px 18px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:17px;outline:none}
+.mp-box ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+.mp-box li{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer}
+.mp-box li[aria-selected=true]{background:#F6DCD4;color:#9E3121}
+[data-theme=dark] .mp-box li[aria-selected=true]{background:#3A1F1C;color:#F6DCD4}
+.mp-box li.none{color:var(--soft);cursor:default}
+.mp-box kbd{font:12px/1 ui-monospace,monospace;padding:4px 7px;border-radius:6px;border:1px solid var(--line);color:var(--soft)}
+.mp-foot{margin:0;padding:8px 16px 12px;font-size:12px;color:var(--soft)}
+@media (max-width:700px){.tabs button{max-width:none}.chips{flex-wrap:nowrap;overflow-x:auto}.remindpop{right:4px;width:min(290px,92vw)}}
 </style>
 </head>
 <body>
@@ -465,6 +507,8 @@ h1,h2,.brand span,#listTitle{font-family:"Fraunces",Georgia,serif;font-weight:60
   </nav>
 
   <section class="list" aria-label="Messages">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Inbox sections" hidden></div>
+    <div class="chips" id="chips" hidden></div>
     <div class="listhead">
       <label class="pickall" title="Select all"><input type="checkbox" id="pickAll"><span class="sr">Select all</span></label>
       <h2 id="listTitle" class="label">Inbox</h2>
@@ -525,6 +569,9 @@ h1,h2,.brand span,#listTitle{font-family:"Fraunces",Georgia,serif;font-weight:60
       <div><dt><kbd>x</kbd></dt><dd>Select message</dd></div>
       <div><dt><kbd>Shift</kbd> + <kbd>u</kbd></dt><dd>Mark unread</dd></div>
       <div><dt><kbd>g</kbd> then <kbd>i</kbd></dt><dd>Go to Inbox</dd></div>
+      <div><dt><kbd>b</kbd></dt><dd>Remind me later</dd></div>
+      <div><dt><kbd>p</kbd></dt><dd>Pin to the top</dd></div>
+      <div><dt><kbd>Ctrl</kbd> + <kbd>k</kbd></dt><dd>Every command, by name</dd></div>
       <div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
     </dl>
   </div>
@@ -871,12 +918,12 @@ document.addEventListener("click", (e) => {
 $("meBtn").onclick = () => { const h = !$("mePop").hidden; $("mePop").hidden = h; $("meBtn").setAttribute("aria-expanded", String(!h)); };
 
 /* ---------- message list ---------- */
-const LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment"];
+const LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment", "header:List-Unsubscribe:asText"];
 let listCache = new Map();
 async function loadList(more) {
   if (!S.box) return;
   const base = S.box.role === "starred" ? { hasKeyword: "$flagged" } : { inMailbox: S.box.id };
-  const filter = S.q ? { ...base, text: S.q } : base;
+  const filter = { ...base, ...(S.q ? parseQuery(S.q) : {}), ...chipFilter() };
   if (!more) { S.pos = 0; listCache = new Map(); }
   const res = await jmap([
     ["Email/query", { accountId: S.acct, filter, sort: [{ property: "receivedAt", isAscending: false }], position: S.pos, limit: PAGE, calculateTotal: true }, "q"],
@@ -909,10 +956,11 @@ function drawList() {
   const canArchive = S.box && S.box.role !== "archive" && S.box.role !== "trash" && role("archive");
   const inTrash = S.box && S.box.role === "trash";
   let lastGroup = "";
-  $("msgs").innerHTML = S.ids.map((id) => {
+  drawTabs();
+  $("msgs").innerHTML = viewIds().map((id) => {
     const m = listCache.get(id); if (!m) return "";
     const k = m.keywords || {}, unread = !k["$seen"], starred = !!k["$flagged"], people = sentish ? m.to : m.from;
-    const g = dayGroup(m.receivedAt), head = g !== lastGroup ? `<li class="group" aria-hidden="true">${esc(g)}</li>` : ""; lastGroup = g;
+    const g = k["chz-pinned"] ? "Pinned" : k["chz-reminded"] ? "Reminders" : dayGroup(m.receivedAt), head = g !== lastGroup ? `<li class="group" aria-hidden="true">${esc(g)}</li>` : ""; lastGroup = g;
     const picked = S.sel.has(id);
     const quick = [canArchive ? "archive" : null, inTrash ? null : "bin", unread ? "read" : "unread"].filter(Boolean)
       .map((q) => `<button class="q" data-quick="${q}" data-for="${esc(id)}" title="${QUICK[q][0]}" aria-label="${QUICK[q][0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${QUICK[q][1]}</svg></button>`).join("");
@@ -921,7 +969,7 @@ function drawList() {
       <button class="row" data-id="${esc(id)}" aria-current="${S.open === id}">
       ${avatar(people)}
       <span class="who">${sentish ? "To: " : ""}${esc(who(people))}</span><span class="when">${esc(when(m.receivedAt))}</span>
-      <span class="subj">${esc(m.subject || "(no subject)")}</span><span class="pre">${m.hasAttachment ? '<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-label="Has attachment"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg>' : ""}${esc(m.preview || "")}</span>
+      <span class="subj">${k["chz-pinned"] ? '<svg class="pinmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Pinned"><path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/></svg>' : ""}${k["chz-reminded"] ? '<span class="remtag">Reminder</span>' : ""}${esc(m.subject || "(no subject)")}</span><span class="pre">${m.hasAttachment ? '<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-label="Has attachment"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg>' : ""}${esc(m.preview || "")}</span>
       ${unread ? '<span class="sr">Unread</span>' : ""}</button>
       <button class="pick" data-pick="${esc(id)}" role="checkbox" aria-checked="${picked}" aria-label="Select message from ${esc(who(people))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button>
       <div class="quick">${quick}</div>
@@ -973,7 +1021,7 @@ $("refreshBtn").onclick = () => refresh(true);
 $("searchForm").addEventListener("submit", (e) => { e.preventDefault(); S.q = $("q").value.trim(); loadList().catch(fail); });
 $("q").addEventListener("search", () => { if (!$("q").value) { S.q = ""; loadList().catch(fail); } });
 async function refresh(say) {
-  try { await loadBoxes(); S.box = (S.box && S.box.role === "starred") ? STARRED : S.boxes.find((b) => b.id === (S.box && S.box.id)) || role("inbox") || S.boxes[0]; drawBoxes(); await loadList(); if (say) toast("Up to date."); }
+  try { await wakeSnoozed(); await loadBoxes(); S.box = (S.box && S.box.role === "starred") ? STARRED : S.boxes.find((b) => b.id === (S.box && S.box.id)) || role("inbox") || S.boxes[0]; drawBoxes(); await loadList(); if (say) toast("Up to date."); }
   catch (err) { if (say || err.message === "AUTH") fail(err); }
 }
 
@@ -1014,6 +1062,8 @@ function drawMsg(m) {
     ${S.box && S.box.role !== "archive" && role("archive") && !inTrash ? tb("archive", "Archive (e)", ICON.archive) : ""}
     ${inTrash ? tb("restore", "Back to inbox", '<path d="M9 14l-4-4 4-4"/><path d="M5 10h10a4 4 0 0 1 0 8h-3"/>') + tb("forever", "Delete for good", '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11l4 4M14 11l-4 4"/>') : tb("bin", "Move to the Bin (#)", ICON.trash)}
     ${tb("unread", "Mark unread (Shift+U)", '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M4 7l8 6 8-6"/>')}
+    ${inTrash || isDraft ? "" : tb("remind", "Remind me later (b)", '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M5 4.5L3 6.5M19 4.5l2 2"/>')}
+    ${inTrash || isDraft ? "" : tb("pin", (m.keywords || {})["chz-pinned"] ? "Unpin (p)" : "Pin to the top (p)", '<path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/>', `aria-pressed="${!!(m.keywords || {})["chz-pinned"]}"`)}
     <span class="grow"></span>
     ${tb("star", starred ? "Remove star (s)" : "Star (s)", ICON.starred, `aria-pressed="${starred}" class="iconbtn${starred ? " starred" : ""}"`).replace('class="iconbtn" data-act="star"', 'data-act="star"')}
     ${isDraft ? "" : tb("reply", "Reply (r)", '<path d="M10 8L4 13l6 5"/><path d="M4 13h10a6 6 0 0 1 6 6"/>')}
@@ -1034,6 +1084,7 @@ function drawMsg(m) {
     </div>
   </article>`;
   drawBody(html, text);
+  if (!isDraft && !inTrash) drawQuickReplies(m, text || (html ? new DOMParser().parseFromString(html, "text/html").body.textContent : ""), html, text);
   sheet.onclick = (e) => {
     const b = e.target.closest("[data-act],[data-att],#backBtn"); if (!b) return;
     if (b.id === "backBtn") { $("app").classList.remove("reading"); S.open = null; drawList(); return; }
@@ -1072,6 +1123,8 @@ async function move(m, toRole) {
   await jmap([["Email/set", { accountId: S.acct, update: { [m.id]: { mailboxIds: { [to.id]: true } } } }, "s"]]);
 }
 async function act(a, m, html, text) {
+  if (a === "remind") return remindMenu(m);
+  if (a === "pin") return togglePin(m);
   if (a === "imgs") { S.showImgs = true; $("imgNote").remove(); drawBody(html, text); return; }
   if (a === "reply" || a === "all" || a === "fwd" || a === "edit") return openWrite(a, m, html, text);
   if (a === "unread") { S.unreadInbox = null; await jmap([["Email/set", { accountId: S.acct, update: { [m.id]: { "keywords/$seen": null } } }, "s"]]); toast("Marked as unread."); return closeAndRefresh(); }
@@ -1114,7 +1167,7 @@ function openWrite(kind, m, html, text) {
     }
     $("wSubj").value = /^re:/i.test(m.subject || "") ? m.subject : "Re: " + (m.subject || "");
     $("wBody").value = quote(m, text, html);
-    S.reply = { inReplyTo: m.messageId || null, references: [...(m.references || []), ...(m.messageId || [])] };
+    S.reply = { of: m.id, inReplyTo: m.messageId || null, references: [...(m.references || []), ...(m.messageId || [])] };
   } else if (m && kind === "fwd") {
     $("wTitle").textContent = "Forward";
     $("wSubj").value = /^fwd?:/i.test(m.subject || "") ? m.subject : "Fwd: " + (m.subject || "");
@@ -1229,22 +1282,33 @@ $("writeForm").addEventListener("submit", async (e) => {
   if (attsBusy()) { $("wErr").textContent = "Wait for the attachments to finish uploading."; return; }
   if (S.atts.some((a) => a.error)) { $("wErr").textContent = "Remove the attachments that didn't upload (marked in red), or try them again."; return; }
   delete $("wErr").dataset.nosubj;
-  $("wSend").disabled = true; $("wSend").textContent = "Sending…"; $("wErr").textContent = "";
-  try {
-    const ident = await myIdentity(), drafts = role("drafts"), sent = role("sent");
-    const after = { "keywords/$draft": null };
-    if (drafts) after[`mailboxIds/${drafts.id}`] = null;
-    if (sent) after[`mailboxIds/${sent.id}`] = true;
-    const res = await jmap([
-      ["Email/set", { accountId: S.acct, create: { k: draftObject(ident) }, ...(S.reply && S.reply.draftId ? { destroy: [S.reply.draftId] } : {}) }, "e"],
-      ["EmailSubmission/set", { accountId: S.acct, create: { s: { identityId: ident.id, emailId: "#k" } }, onSuccessUpdateEmail: { "#s": after } }, "x"]
-    ]);
-    const e1 = pick(res, "e"), x = pick(res, "x");
-    if (e1.notCreated) throw new MailError("Couldn't get the message ready. Check the addresses and try again.");
-    if (x.notCreated) { const why = Object.values(x.notCreated)[0] || {}; throw new MailError("It didn't send: " + (why.description || why.type || "the mail server refused it") + ". It's saved in Drafts."); }
-    $("write").close(); toast("Sent."); refresh(false);
-  } catch (err) { $("wErr").textContent = err.message === "AUTH" ? "Please sign in again." : err.message; }
-  finally { $("wSend").disabled = false; $("wSend").textContent = "Send"; }
+  $("wErr").textContent = "";
+  let ident;
+  try { ident = await myIdentity(); } catch (err) { $("wErr").textContent = err.message === "AUTH" ? "Please sign in again." : err.message; return; }
+  /* undo send: the message is fixed now, then waits a few seconds so a slip can be taken back */
+  const obj = draftObject(ident), draftId = S.reply && S.reply.draftId, replyOf = S.reply && S.reply.of, wait = +(pref.get("cm.undo") || 8);
+  $("write").close();
+  const doSend = async () => {
+    S.sending = null;
+    try {
+      const drafts = role("drafts"), sent = role("sent");
+      const after = { "keywords/$draft": null };
+      if (drafts) after[`mailboxIds/${drafts.id}`] = null;
+      if (sent) after[`mailboxIds/${sent.id}`] = true;
+      const res = await jmap([
+        ["Email/set", { accountId: S.acct, create: { k: obj }, ...(draftId ? { destroy: [draftId] } : {}) }, "e"],
+        ["EmailSubmission/set", { accountId: S.acct, create: { s: { identityId: ident.id, emailId: "#k" } }, onSuccessUpdateEmail: { "#s": after } }, "x"],
+        ...(replyOf ? [["Email/set", { accountId: S.acct, update: { [replyOf]: { "keywords/$answered": true } } }, "a"]] : [])
+      ]);
+      const e1 = pick(res, "e"), x = pick(res, "x");
+      if (e1.notCreated) throw new MailError("Couldn't get the message ready. Check the addresses and try again.");
+      if (x.notCreated) { const why = Object.values(x.notCreated)[0] || {}; throw new MailError("It didn't send: " + (why.description || why.type || "the mail server refused it") + ". It's saved in Drafts."); }
+      toast("Sent."); refresh(false);
+    } catch (err) { $("write").showModal(); $("wErr").textContent = err.message === "AUTH" ? "Please sign in again." : err.message; }
+  };
+  if (!wait) return doSend();
+  S.sending = setTimeout(doSend, wait * 1000);
+  toast(`Sending in ${wait} seconds…`, () => { clearTimeout(S.sending); S.sending = null; $("write").showModal(); $("wErr").textContent = "Not sent. Change anything you like, then send again."; });
 });
 
 /* ---------- picking several, quick actions, undo ---------- */
@@ -1319,13 +1383,14 @@ $("keysBtn").onclick = () => { $("mePop").hidden = true; $("keys").showModal(); 
 $("keysClose").onclick = () => $("keys").close();
 function moveCur(step) {
   if (!S.ids.length) return;
-  let i = S.ids.indexOf(S.cur ?? S.open); i = i < 0 ? 0 : Math.min(S.ids.length - 1, Math.max(0, i + step));
-  S.cur = S.ids[i]; drawList();
+  const vs = viewIds(); let i = vs.indexOf(S.cur ?? S.open); i = i < 0 ? 0 : Math.min(vs.length - 1, Math.max(0, i + step));
+  S.cur = vs[i]; drawList();
   const li = document.querySelector(`li[data-li="${CSS.escape(S.cur)}"]`); if (li) li.scrollIntoView({ block: "nearest" });
   if (S.open && innerWidth > 820) openMsg(S.cur).catch(fail);
 }
 let gPending = 0;
 document.addEventListener("keydown", (e) => {
+  if (!$("app").hidden && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); mailPalette(); return; }
   if ($("app").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   if ($("write").open || $("keys").open) return;
   const t = e.target; if (t && (t.closest("input,textarea,select,[contenteditable]"))) { if (e.key === "Escape" && t.id === "q") t.blur(); return; }
@@ -1337,6 +1402,8 @@ document.addEventListener("keydown", (e) => {
   }
   const go = (fn) => { e.preventDefault(); fn(); };
   if (k === "?") return go(() => $("keys").showModal());
+  if (k === "b" && S.open) return go(() => $("sheet").querySelector('[data-act="remind"]') && $("sheet").querySelector('[data-act="remind"]').click());
+  if (k === "p" && S.open) return go(() => $("sheet").querySelector('[data-act="pin"]') && $("sheet").querySelector('[data-act="pin"]').click());
   if (k === "c") return go(() => openWrite("new"));
   if (k === "/") return go(() => $("q").focus());
   if (k === "g") { gPending = Date.now(); return; }
@@ -1357,6 +1424,270 @@ document.addEventListener("keydown", (e) => {
     if (btn) return go(() => btn.click());
   }
 });
+
+/* ---------- ideas borrowed from popular mail apps ----------
+   Gmail: inbox tabs, search words (from: has:attachment), filter chips, quick replies, undo send.
+   Outlook: pin to the top, clean up from a sender.
+   Apple Mail: remind me later (the message leaves the inbox and comes back at the top).
+   Superhuman: Ctrl+K command bar that shows each shortcut, so people learn them. */
+const UPDATES_RE = /(^|[.+_-])(no-?reply|do-?not-?reply|notifications?|notify|newsletter|news|mailer|updates?|alerts?|digest|marketing|info|hello|team|support|billing|receipts?)@|@(github|gitlab|google|accounts\.google|youtube|linkedin|facebookmail|discord|slack|figma|oracle|godaddy|amazon|paypal|apple|microsoft)\./i;
+function isUpdate(m) {
+  const f = ((m.from || [])[0] || {}).email || "";
+  return !!(m["header:List-Unsubscribe:asText"] || UPDATES_RE.test(f));
+}
+S.tab = pref.get("cm.tab") || "primary";
+S.chips = new Set();
+function tabbed() { return S.box && S.box.role === "inbox" && !S.q && !S.chips.size && pref.get("cm.tabs") !== "off"; }
+function viewIds() {
+  let ids = S.ids.filter((id) => listCache.has(id));
+  if (tabbed()) ids = ids.filter((id) => (S.tab === "updates") === isUpdate(listCache.get(id)));
+  /* pinned first, then reminders that just came back, then the rest by date */
+  const rank = (id) => { const k = listCache.get(id).keywords || {}; return k["chz-pinned"] ? 0 : k["chz-reminded"] ? 1 : 2; };
+  return ids.map((id, i) => [id, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+}
+function drawTabs() {
+  const el = $("tabs"), on = tabbed();
+  el.hidden = !on;
+  if (on) {
+    const count = { primary: 0, updates: 0 };
+    for (const id of S.ids) { const m = listCache.get(id); if (m && !(m.keywords || {})["$seen"]) count[isUpdate(m) ? "updates" : "primary"]++; }
+    const tab = (k, label, path) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>${label}${count[k] ? `<span class="n">${count[k]} new</span>` : ""}</button>`;
+    el.innerHTML = tab("primary", "Primary", '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>') + tab("updates", "Updates", '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+  }
+  const c = $("chips"), show = !!(S.q || S.chips.size);
+  c.hidden = !show;
+  if (show) {
+    const chip = (k, label) => `<button class="chip${S.chips.has(k) ? " on" : ""}" data-chip="${k}" aria-pressed="${S.chips.has(k)}">${S.chips.has(k) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>' : ""}${label}</button>`;
+    c.innerHTML = chip("unread", "Unread") + chip("att", "Has attachment") + chip("star", "Starred") + chip("week", "Last 7 days") + chip("month", "Last month")
+      + `<button class="chip ghost" data-chip="help">Search tips</button>`;
+  }
+}
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  S.tab = b.dataset.tab; pref.set("cm.tab", S.tab); S.cur = null; drawList();
+});
+$("chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-chip]"); if (!b) return;
+  const k = b.dataset.chip;
+  if (k === "help") return toast("Try from:name, to:name, subject:word, has:attachment, is:unread, is:starred, after:2026-12-01");
+  if (S.chips.has(k)) S.chips.delete(k); else { S.chips.add(k); if (k === "week") S.chips.delete("month"); if (k === "month") S.chips.delete("week"); }
+  loadList().catch(fail);
+});
+function chipFilter() {
+  const f = {};
+  if (S.chips.has("unread")) f.notKeyword = "$seen";
+  if (S.chips.has("att")) f.hasAttachment = true;
+  if (S.chips.has("star")) f.hasKeyword = "$flagged";
+  if (S.chips.has("week")) f.after = new Date(Date.now() - 7 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
+  if (S.chips.has("month")) f.after = new Date(Date.now() - 31 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
+  return f;
+}
+/* Gmail-style search words. Anything left over is ordinary text search. */
+function parseQuery(q) {
+  const f = {}, rest = [];
+  const day = (s) => { const d = new Date(s + (s.length <= 10 ? "T00:00:00Z" : "")); return isNaN(d) ? null : d.toISOString().replace(/\.\d+Z$/, "Z"); };
+  for (const tok of q.match(/(\w+:"[^"]*"|\w+:\S+|"[^"]*"|\S+)/g) || []) {
+    const m = /^(\w+):"?([^"]*)"?$/.exec(tok), key = m && m[1].toLowerCase(), v = m && m[2];
+    if (key === "from" && v) f.from = v;
+    else if (key === "to" && v) f.to = v;
+    else if (key === "subject" && v) f.subject = v;
+    else if (key === "has" && /^attach/i.test(v)) f.hasAttachment = true;
+    else if (key === "is" && v === "unread") f.notKeyword = "$seen";
+    else if (key === "is" && v === "read") f.hasKeyword = "$seen";
+    else if (key === "is" && (v === "starred" || v === "flagged")) f.hasKeyword = "$flagged";
+    else if (key === "is" && v === "pinned") f.hasKeyword = "chz-pinned";
+    else if ((key === "after" || key === "since") && day(v)) f.after = day(v);
+    else if ((key === "before" || key === "until") && day(v)) f.before = day(v);
+    else rest.push(tok.replace(/^"|"$/g, ""));
+  }
+  if (rest.length) f.text = rest.join(" ");
+  return f;
+}
+
+/* ---------- quick replies (Gmail Smart Reply, written as plain rules, no AI) ---------- */
+function quickReplies(m, body) {
+  const t = ((m.subject || "") + "\n" + (body || "")).slice(0, 3000).toLowerCase();
+  const first = (((m.from || [])[0] || {}).name || "").split(/\s+/)[0];
+  const hi = first && !/@/.test(first) ? `Hi ${first},\n\n` : "Hi,\n\n";
+  const out = [];
+  if (/\b(thank|thanks|cheers|appreciate)/.test(t)) out.push(["You're welcome!", "You're welcome! Happy to help."]);
+  if (/\b(meet|meeting|call|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at \d|o'?clock|\d(:\d\d)? ?(am|pm))\b/.test(t)) out.push(["See you then", "See you then."], ["Can we move it?", "Sorry, that time doesn't work for me. Could we find another one?"]);
+  if (/\?/.test(t) && out.length < 3) out.push(["Yes, that works", "Yes, that works for me."], ["Let me check", "Let me check and get back to you."]);
+  if (/\b(attached|attachment|file|document|photo|picture)\b/.test(t)) out.push(["Got the file", "Got it, thanks for sending it over."]);
+  for (const d of [["Thanks!", "Thanks!"], ["Sounds good", "Sounds good."], ["Got it", "Got it, thanks."]]) if (out.length < 3 && !out.some((o) => o[0] === d[0])) out.push(d);
+  return out.slice(0, 3).map(([label, text]) => [label, hi + text + "\n"]);
+}
+function drawQuickReplies(m, body, html, text) {
+  const bar = $("sheet").querySelector(".replybar"); if (!bar) return;
+  if ((m.from || []).some((x) => (x.email || "").toLowerCase() === S.email.toLowerCase())) return;
+  const wrap = document.createElement("div"); wrap.className = "smart"; wrap.setAttribute("aria-label", "Quick replies");
+  for (const [label, words] of quickReplies(m, body)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "sr-chip"; b.textContent = label;
+    b.onclick = (e) => { e.stopPropagation(); openWrite("reply", m, html, text); $("wBody").value = words + "\n" + $("wBody").value; $("wBody").setSelectionRange(words.length - 1, words.length - 1); $("wBody").focus(); };
+    wrap.appendChild(b);
+  }
+  bar.parentNode.insertBefore(wrap, bar);
+}
+
+/* ---------- pin (Outlook) ---------- */
+async function togglePin(m) {
+  const on = !(m.keywords || {})["chz-pinned"];
+  await jmap([["Email/set", { accountId: S.acct, update: { [m.id]: { "keywords/chz-pinned": on ? true : null } } }, "s"]]);
+  m.keywords = { ...(m.keywords || {}) }; if (on) m.keywords["chz-pinned"] = true; else delete m.keywords["chz-pinned"];
+  const c = listCache.get(m.id); if (c) c.keywords = m.keywords;
+  toast(on ? "Pinned to the top." : "Unpinned.");
+  drawList(); drawMsg(m);
+}
+
+/* ---------- remind me later (Apple Mail) / snooze (Gmail) ----------
+   The message moves to a "Reminders" folder with its due time written on it as a keyword,
+   so it works on every device. When the time comes it goes back to the Inbox, unread, at the top. */
+const SNZ = "chz-snz-";
+function remindTimes() {
+  const now = new Date(), at = (d, h) => { const x = new Date(now); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x; };
+  const list = [["In 1 hour", new Date(now.getTime() + 36e5)]];
+  if (now.getHours() < 18) list.push(["This evening", at(0, 19)]);
+  list.push(["Tomorrow morning", at(1, 8)]);
+  const toSat = (6 - now.getDay() + 7) % 7 || 7; list.push(["This weekend", at(toSat, 9)]);
+  const toMon = (8 - now.getDay()) % 7 || 7; list.push(["Next week", at(toMon, 8)]);
+  return list;
+}
+async function remindBox() {
+  let b = S.boxes.find((x) => !x.role && /^(reminders|snoozed)$/i.test(x.name));
+  if (b) return b;
+  const r = await jmap([["Mailbox/set", { accountId: S.acct, create: { r: { name: "Reminders", parentId: null } } }, "m"]]);
+  const made = pick(r, "m").created; if (!made || !made.r) throw new MailError("Couldn't make the Reminders folder.");
+  await loadBoxes();
+  return S.boxes.find((x) => x.id === made.r.id) || { id: made.r.id, name: "Reminders" };
+}
+function remindMenu(m) {
+  const pop = document.createElement("div"); pop.className = "remindpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Remind me");
+  const fmt = (d) => d.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  pop.innerHTML = `<p class="rp-h">Remind me</p>` + remindTimes().map(([l, d], i) => `<button data-i="${i}"><span>${l}</span><time>${fmt(d)}</time></button>`).join("")
+    + `<label class="rp-pick"><span>Pick a time</span><input type="datetime-local" id="rpWhen"></label><button class="rp-go" data-i="custom">Set reminder</button>`;
+  const old = document.querySelector(".remindpop"); if (old) old.remove();
+  $("sheet").querySelector(".toolbar").appendChild(pop);
+  const times = remindTimes();
+  const close = () => { pop.remove(); document.removeEventListener("click", away, true); };
+  const away = (e) => { if (!pop.contains(e.target) && !e.target.closest('[data-act="remind"]')) close(); };
+  setTimeout(() => document.addEventListener("click", away, true), 0);
+  pop.onclick = async (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("[data-i]"); if (!b) return;
+    const d = b.dataset.i === "custom" ? new Date($("rpWhen").value) : times[+b.dataset.i][1];
+    if (isNaN(d) || d < Date.now()) { toast("Pick a time in the future."); return; }
+    close(); remindLater(m, d).catch(fail);
+  };
+  pop.querySelector("button").focus();
+}
+async function remindLater(m, d) {
+  const box = await remindBox(), before = { ...(m.mailboxIds || {}) };
+  const kw = SNZ + Math.floor(d.getTime() / 6e4);
+  await jmap([["Email/set", { accountId: S.acct, update: { [m.id]: { mailboxIds: { [box.id]: true }, ["keywords/" + kw]: true, "keywords/chz-reminded": null } } }, "s"]]);
+  S.ids = S.ids.filter((x) => x !== m.id); S.total = Math.max(0, S.total - 1); closeReading(); drawList();
+  toast("I'll bring it back " + d.toLocaleString("en-GB", { weekday: "long", hour: "2-digit", minute: "2-digit" }) + ".", async () => {
+    await jmap([["Email/set", { accountId: S.acct, update: { [m.id]: { mailboxIds: before, ["keywords/" + kw]: null } } }, "s"]]).catch(fail);
+    refresh(false);
+  });
+}
+async function wakeSnoozed() {
+  const box = S.boxes.find((x) => !x.role && /^(reminders|snoozed)$/i.test(x.name)), inbox = role("inbox");
+  if (!box || !inbox || !box.totalEmails) return;
+  try {
+    const r = await jmap([
+      ["Email/query", { accountId: S.acct, filter: { inMailbox: box.id }, limit: 200 }, "q"],
+      ["Email/get", { accountId: S.acct, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: ["keywords"] }, "g"]
+    ]);
+    const now = Date.now() / 6e4, update = {};
+    for (const m of pick(r, "g").list || []) {
+      const ks = Object.keys(m.keywords || {}).filter((k) => k.startsWith(SNZ));
+      const due = ks.map((k) => +k.slice(SNZ.length)).filter((n) => n && n <= now);
+      if (!due.length) continue;
+      const u = { mailboxIds: { [inbox.id]: true }, "keywords/$seen": null, "keywords/chz-reminded": true };
+      for (const k of ks) u["keywords/" + k] = null;
+      update[m.id] = u;
+    }
+    const n = Object.keys(update).length;
+    if (n) { await jmap([["Email/set", { accountId: S.acct, update }, "s"]]); await loadBoxes(); toast(n === 1 ? "A reminder is back in your Inbox." : `${n} reminders are back in your Inbox.`); }
+  } catch (err) { /* reminders can wait for the next check */ }
+}
+/* opening a reminder clears its label */
+const _openMsg = openMsg;
+openMsg = async function (id) {
+  const c = listCache.get(id);
+  if (c && (c.keywords || {})["chz-reminded"]) {
+    jmap([["Email/set", { accountId: S.acct, update: { [id]: { "keywords/chz-reminded": null } } }, "s"]]).catch(() => {});
+    c.keywords = { ...c.keywords }; delete c.keywords["chz-reminded"];
+  }
+  return _openMsg(id);
+};
+
+/* ---------- clean up from a sender (Outlook Sweep) ---------- */
+async function sweepFrom(m, where) {
+  const f = ((m.from || [])[0] || {}).email; if (!f) return;
+  const r = await jmap([["Email/query", { accountId: S.acct, filter: { inMailbox: role("inbox").id, from: f }, limit: 500 }, "q"]]);
+  const ids = pick(r, "q").ids || [];
+  if (!ids.length) return toast("Nothing else from them in your Inbox.");
+  const to = role(where); if (!to) throw new MailError("There's no folder for that.");
+  const update = {}; for (const id of ids) update[id] = { mailboxIds: { [to.id]: true } };
+  await jmap([["Email/set", { accountId: S.acct, update }, "s"]]);
+  closeReading();
+  toast(`${ids.length} from ${f} ${where === "archive" ? "archived" : "moved to the Bin"}.`, async () => {
+    const back = {}; for (const id of ids) back[id] = { mailboxIds: { [role("inbox").id]: true } };
+    await jmap([["Email/set", { accountId: S.acct, update: back }, "s"]]).catch(fail); refresh(false);
+  });
+  refresh(false);
+}
+
+/* ---------- Ctrl+K command bar (Superhuman), showing the shortcut for each command ---------- */
+function mailPalette() {
+  if ($("mpal")) { $("mpal").remove(); return; }
+  const m = S.open ? listCache.get(S.open) : null;
+  const goBox = (r, label, key) => [label, key, () => { const b = role(r); if (b) { S.box = b; S.q = ""; $("q").value = ""; S.chips.clear(); closeReading(); drawBoxes(); loadList().catch(fail); } }];
+  const cmds = [
+    ["Write a new message", "c", () => openWrite("new")],
+    ["Search mail", "/", () => $("q").focus()],
+    goBox("inbox", "Go to Inbox", "g i"), goBox("sent", "Go to Sent", "g s"), goBox("drafts", "Go to Drafts", "g d"), goBox("archive", "Go to Archive", "g a"),
+    ["Inbox: Primary", "", () => { S.tab = "primary"; pref.set("cm.tab", "primary"); drawList(); }],
+    ["Inbox: Updates", "", () => { S.tab = "updates"; pref.set("cm.tab", "updates"); drawList(); }],
+    [pref.get("cm.tabs") === "off" ? "Turn inbox tabs on" : "Turn inbox tabs off", "", () => { pref.set("cm.tabs", pref.get("cm.tabs") === "off" ? "on" : "off"); drawList(); }],
+    ["Show unread only", "", () => { S.chips = new Set(["unread"]); loadList().catch(fail); }],
+    ...[0, 5, 8, 15, 30].map((n) => [`Undo send: ${n ? n + " seconds" : "off"}${(+(pref.get("cm.undo") || 8)) === n ? " (now)" : ""}`, "", () => { pref.set("cm.undo", String(n)); toast(n ? `You'll have ${n} seconds to undo a send.` : "Messages send straight away."); }]),
+    ["Switch light or dark", "", () => $("themeBtn").click()],
+    ["Keyboard shortcuts", "?", () => $("keys").showModal()],
+  ];
+  if (m) cmds.unshift(
+    ["Reply", "r", () => $("sheet").querySelector('.replybar [data-act="reply"]').click()],
+    ["Forward", "f", () => $("sheet").querySelector('.replybar [data-act="fwd"]').click()],
+    ["Remind me later", "b", () => $("sheet").querySelector('[data-act="remind"]').click()],
+    [(m.keywords || {})["chz-pinned"] ? "Unpin" : "Pin to the top", "p", () => $("sheet").querySelector('[data-act="pin"]').click()],
+    ["Archive", "e", () => bulk("archive", [m.id]).catch(fail)],
+    [`Archive everything from ${who(m.from)}`, "", () => sweepFrom(m, "archive").catch(fail)],
+    [`Bin everything from ${who(m.from)}`, "", () => sweepFrom(m, "trash").catch(fail)],
+  );
+  const d = document.createElement("div"); d.id = "mpal"; d.className = "mpal"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Commands");
+  d.innerHTML = `<div class="mp-box"><input id="mpIn" placeholder="Type a command" autocomplete="off" aria-label="Type a command"><ul id="mpList" role="listbox"></ul><p class="mp-foot">Each command shows its key, so next time you can skip this box.</p></div>`;
+  document.body.appendChild(d);
+  let sel = 0, shown = cmds;
+  const draw = () => {
+    const q = $("mpIn").value.trim().toLowerCase();
+    shown = cmds.filter((c) => !q || c[0].toLowerCase().includes(q));
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    $("mpList").innerHTML = shown.map((c, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><span>${esc(c[0])}</span>${c[1] ? `<kbd>${esc(c[1])}</kbd>` : ""}</li>`).join("") || `<li class="none">No command called that.</li>`;
+  };
+  const run = (i) => { const c = shown[i]; d.remove(); if (c) c[2](); };
+  draw();
+  $("mpIn").oninput = () => { sel = 0; draw(); };
+  $("mpIn").onkeydown = (e) => {
+    if (e.key === "ArrowDown") { sel = (sel + 1) % Math.max(1, shown.length); draw(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { sel = (sel - 1 + shown.length) % Math.max(1, shown.length); draw(); e.preventDefault(); }
+    else if (e.key === "Enter") { run(sel); e.preventDefault(); }
+    else if (e.key === "Escape") d.remove();
+  };
+  $("mpList").onclick = (e) => { const li = e.target.closest("[data-i]"); if (li) run(+li.dataset.i); };
+  d.onclick = (e) => { if (e.target === d) d.remove(); };
+  $("mpIn").focus();
+}
 
 /* ---------- theme ---------- */
 function applyTheme(t) { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
@@ -1379,7 +1710,7 @@ async function start() {
   themeLabel();
   await loadBoxes();
   S.box = role("inbox") || S.boxes[0];
-  drawBoxes(); await loadList();
+  drawBoxes(); await wakeSnoozed(); await loadList();
   clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden && !$("write").open) refresh(false); }, 60000);
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1397,6 +1728,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
   showSignin();
 })();
 </script>
-<script src="https://chausima.com/apps.js?v=1" defer></script>
+<script src="https://chausima.com/apps.js?v=2" defer></script>
 </body>
 </html>
