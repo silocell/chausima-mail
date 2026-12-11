@@ -60,6 +60,10 @@ chmod 600 $E 2>/dev/null || true; chown opc:opc $E 2>/dev/null || true
 sleep 4
 docker ps --filter name=supabase-auth --format '{{.Names}}: {{.Status}}'
 
+say "sign-in page: Forgot? now sends a reset link"
+install -m 644 "$HERE/../auth/site/index.html" /srv/hwl-signin/index.html && chcon -t httpd_sys_content_t /srv/hwl-signin/index.html 2>/dev/null || true
+echo "auth.chausima.com updated"
+
 say "info@chausima.com: open support again"
 if [ -s /etc/chausima-logger.env ]; then bash "$HERE/../mail-fix/pause-support.sh" --resume
 else echo "info@'s login isn't on this server (/etc/chausima-logger.env) - skipped"; fi
@@ -68,7 +72,7 @@ say "test (optional)"
 read -r -p "Send a test 'reset your password' email to your own Launchpad address (blank to skip): " TO
 if [ -n "$TO" ]; then
   ANON=$(sed -n 's/^ANON_KEY=//p' $E | tr -d '"')
-  code=$(curl -s -o /tmp/brevo-test.out -w '%{http_code}' -X POST "http://127.0.0.1:8000/auth/v1/recover?redirect_to=https://auth.chausima.com/reset/" \
+  code=$(curl -s -o /tmp/brevo-test.out -w '%{http_code}' -X POST "http://127.0.0.1:8000/auth/v1/recover?redirect_to=https://auth.chausima.com/%3Freset%3D1" \
     -H "apikey: $ANON" -H "content-type: application/json" --data "$(python3 -c 'import json,sys;print(json.dumps({"email":sys.argv[1]}))' "$TO")")
   if [ "$code" = 200 ]; then echo "Sent. Check $TO (and junk). It should come from Chausima Account <auth@chausima.com>."
   else echo "The sign-in service said $code:"; head -c 300 /tmp/brevo-test.out; echo; docker logs supabase-auth --tail 15 2>&1 | grep -iE 'smtp|mail|error' | sed -E 's/[A-Za-z0-9._%+-]+@/•••@/g' | tail -6; fi

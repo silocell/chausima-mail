@@ -72,6 +72,8 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 .acct .chev{margin-left:auto;color:var(--soft)}
 .title{margin:0 0 4px;font-size:1.25rem;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
 .sub{margin:0 0 8px;color:var(--soft);font-size:.92rem}
+.ok{color:#16916B;font-weight:600;font-size:.9rem;margin:2px 0 0}
+.ok:empty{display:none}
 .err{color:var(--bad);font-weight:600;font-size:.9rem;min-height:1.3em;margin:2px 0 0}
 .foot{margin-top:auto;padding-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.86rem;color:var(--soft)}
 .link{border:0;background:none;padding:0;font:600 .86rem var(--font);color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
@@ -157,6 +159,33 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
         <p class="err" id="err" role="alert"></p>
       </form>
 
+      <!-- forgot your password: a link by email, from Chausima Account <auth@chausima.com> -->
+      <form class="step" id="sForgot" novalidate hidden>
+        <p class="title">Reset your password</p>
+        <p class="sub" id="forgotSub">Type the email address you sign in with. We'll send you a link to choose a new password.</p>
+        <div class="field">
+          <label for="fMail">Email address</label>
+          <input id="fMail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send">
+        </div>
+        <button class="btn primary" id="fGo" type="submit">Send me a link</button>
+        <p class="ok" id="fOk" role="status"></p>
+        <p class="err" id="fErr" role="alert"></p>
+      </form>
+
+      <!-- 2b: the link from the email: choose a new password -->
+      <form class="step" id="sNew" novalidate hidden>
+        <p class="title">Choose a new password</p>
+        <p class="sub" id="newFor"></p>
+        <input type="text" id="newUser" autocomplete="username" hidden>
+        <div class="field"><label for="np1">New password</label>
+          <input id="np1" type="password" autocomplete="new-password" minlength="8" enterkeyhint="next"></div>
+        <div class="field"><label for="np2">Type it again</label>
+          <input id="np2" type="password" autocomplete="new-password" minlength="8" enterkeyhint="done"></div>
+        <button class="btn primary" id="nGo" type="submit">Save password</button>
+        <p class="ok" id="nOk" role="status"></p>
+        <p class="err" id="nErr" role="alert"></p>
+      </form>
+
       <!-- sign in with your phone (like Discord): approve a code on a device that's already signed in -->
       <div class="step" id="sCode" hidden>
         <p class="title">Sign in with your phone</p>
@@ -239,14 +268,15 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   function kindOf(u) { return u.indexOf("@") < 0 || /@chausima\.com$/i.test(u) ? "chausima" : "launchpad"; }
   function initial(u) { var n = u.replace(/@.*/, ""); return ((n.replace(/[^a-z]/ig, "") || n).charAt(0) || "?").toUpperCase(); }
 
-  var STEPS = ["sChoose", "sPass", "sCode"];
+  var STEPS = ["sChoose", "sPass", "sCode", "sForgot", "sNew"];
   function show(step) {
     STEPS.forEach(function (s) { $(s).hidden = s !== step; });
     $("busy").hidden = true;
+    $("h").textContent = step === "sForgot" || step === "sNew" ? "Reset password" : "Sign in";
     $("toCode").hidden = step !== "sChoose" || !!sso;
     $("back").hidden = step === "sChoose";
     if (step !== "sCode") quickStop();
-    var f = step === "sPass" ? $("pass") : step === "sChoose" ? $("user") : null;
+    var f = step === "sPass" ? $("pass") : step === "sChoose" ? $("user") : step === "sForgot" ? $("fMail") : step === "sNew" ? $("np1") : null;
     if (f && window.matchMedia("(pointer:fine)").matches) setTimeout(function () { f.focus(); }, 30);
   }
   function busy(t) {
@@ -269,8 +299,6 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
     $("whoKind").textContent = "Chausima Account";
     $("whoMail").textContent = kind === "chausima" && u.indexOf("@") < 0 && !sso ? u + "@chausima.com" : u;
     $("userEcho").value = u; $("pass").value = ""; $("err").textContent = "";
-    $("forgot").href = kind === "chausima" ? "https://chausima.com/account/" : "https://civilinitiatives.org/";
-    $("forgot").title = kind === "chausima" ? "Reset it from your Chausima account" : "Reset it on the Homework Launchpad";
     show("sPass");
   }
   $("userForm").addEventListener("submit", function (e) {
@@ -284,6 +312,45 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   $("show").addEventListener("click", function () {
     var on = $("pass").type === "password"; $("pass").type = on ? "text" : "password";
     this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); $("pass").focus();
+  });
+
+  /* Forgot? Everyone resets their own password: a link goes by email from Chausima Account <auth@chausima.com>.
+     The answer is the same whether or not there's an account, so nobody can use this to find out who has one. */
+  $("forgot").addEventListener("click", function (e) {
+    e.preventDefault();
+    $("fMail").value = who.indexOf("@") > 0 && kind === "launchpad" ? who : "";
+    $("fOk").textContent = ""; $("fErr").textContent = "";
+    $("forgotSub").textContent = kind === "chausima" && !/@/.test(who)
+      ? "Type the email address you sign in to the Launchpad with. A Chausima username with no email: sign in at chausima.com/account and change it there, or ask at info@chausima.com."
+      : "Type the email address you sign in with. We'll send you a link to choose a new password.";
+    show("sForgot");
+  });
+  $("sForgot").addEventListener("submit", function (e) {
+    e.preventDefault(); $("fOk").textContent = ""; $("fErr").textContent = "";
+    var m = $("fMail").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return ($("fErr").textContent = "Type a full email address.");
+    if (!sb) return ($("fErr").textContent = "Can't reach the sign-in service. Check your connection.");
+    $("fGo").disabled = true; $("fGo").textContent = "Sending…";
+    sb.auth.resetPasswordForEmail(m, { redirectTo: "https://auth.chausima.com/?reset=1" }).then(function (r) {
+      $("fGo").disabled = false; $("fGo").textContent = "Send me a link";
+      if (r && r.error && /rate|seconds|too many/i.test(r.error.message || "")) return ($("fErr").textContent = "Wait a minute, then try again.");
+      $("fOk").textContent = "If there's an account for " + m + ", a link is on its way from Chausima Account (auth@chausima.com). Check junk too. The link works for one hour.";
+    }, function () { $("fGo").disabled = false; $("fGo").textContent = "Send me a link"; $("fErr").textContent = "Can't reach the sign-in service. Check your connection."; });
+  });
+  $("sNew").addEventListener("submit", function (e) {
+    e.preventDefault(); $("nErr").textContent = ""; $("nOk").textContent = "";
+    var a = $("np1").value, b = $("np2").value;
+    if (a.length < 8) return ($("nErr").textContent = "Use at least 8 characters.");
+    if (a !== b) return ($("nErr").textContent = "The two passwords don't match.");
+    $("nGo").disabled = true; $("nGo").textContent = "Saving…";
+    sb.auth.updateUser({ password: a }).then(function (r) {
+      $("nGo").disabled = false; $("nGo").textContent = "Save password";
+      if (r.error) return ($("nErr").textContent = /different|same/i.test(r.error.message) ? "Pick a password you haven't used here before." : (r.error.message || "Couldn't save it. Get a new link and try again."));
+      $("np1").value = ""; $("np2").value = "";
+      sb.auth.signOut({ scope: "local" }).catch(function () {});
+      $("nOk").textContent = "Saved. Sign in with your new password."; $("nGo").hidden = true;
+      setTimeout(function () { $("nGo").hidden = false; $("nOk").textContent = ""; show("sChoose"); }, 2600);
+    });
   });
 
   /* the last account used on this device, like Google's "Choose an account" */
@@ -437,6 +504,21 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 
   /* coming back from Microsoft or Google (Chausima tools): link to a Chausima account, then continue */
   show("sChoose");
+  /* the link from a "reset your password" email: the sign-in service has signed them in for this one job */
+  if (sb && (/type=recovery/.test(location.hash) || /[?&]reset=1/.test(location.search))) {
+    var bad = new URLSearchParams(location.hash.slice(1)).get("error_description");
+    busy("Opening your reset link…");
+    sb.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (history.replaceState) history.replaceState(null, "", location.pathname);
+      if (!s) { show("sForgot"); $("fErr").textContent = bad || "That link has expired or was already used. Get a new one here."; return; }
+      var em = (s.user && s.user.email) || "";
+      $("newFor").textContent = em ? "For " + em + "." : "";
+      $("newUser").value = em; if (em) remember(em);
+      show("sNew");
+    });
+    return;
+  }
   if (sso && sb && /access_token=|error=/.test(location.hash)) {
     busy("Finishing signing in…");
     var err = new URLSearchParams(location.hash.slice(1)).get("error_description");
