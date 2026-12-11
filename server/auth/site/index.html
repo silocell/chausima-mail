@@ -137,6 +137,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
             <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
           </div>
           <button class="btn primary" id="next" type="submit">Continue</button>
+          <button class="link" type="button" id="forgot1" style="align-self:center;margin-top:2px">Forgot password?</button>
         </form>
         <p class="err" id="err1" role="alert"></p>
       </div>
@@ -316,6 +317,12 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 
   /* Forgot? Everyone resets their own password: a link goes by email from Chausima Account <auth@chausima.com>.
      The answer is the same whether or not there's an account, so nobody can use this to find out who has one. */
+  /* Forgot password? is on the first step too, where people look for it first. */
+  $("forgot1").addEventListener("click", function () {
+    var u = $("user").value.trim();
+    who = u; kind = u ? kindOf(u) : "launchpad";
+    $("forgot").click();
+  });
   $("forgot").addEventListener("click", function (e) {
     e.preventDefault();
     $("fMail").value = who.indexOf("@") > 0 && kind === "launchpad" ? who : "";
