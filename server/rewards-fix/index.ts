@@ -1,8 +1,8 @@
 // =====================================================================
 // givepoints - "Rewards" on the main admin panel.
 //
-// Only the main owner account (the Google one) can use it - not the
-// school account even while it's an admin, not helpers, not the demo.
+// The main owner account (the Google one), and the school account while its admin switch is on.
+// Not helpers, not the demo.
 //   {action:"list"}                      -> {people:[{id,email,pts,pounds,photo,photoStatus,given}], photos:[pending]}
 //   {action:"give", id, amount}          -> pence (Level Up points), no limit
 //   {action:"givePounds", id, amount}    -> Launchpad Pounds, no limit
@@ -21,8 +21,8 @@
 // Every gift is recorded (points_grants, pounds_grants, item_gifts).
 //
 // Since 3 Dec 2026 (after the school account was used to give out trillions while left signed in):
-//  - The school account (extra_admins) can only LOOK here and approve photos. Giving or taking money or items,
-//    undoing trades and changing the shop is the main owner account only - as this header always said.
+//  - (Until 11 Dec 2026 the school account could only look here. Since then it can change things again while its
+//    admin switch is on, at Shiv's request.)
 //  - A gift over BIG (pence or Pounds) also needs the secret admin password (public.admin_secret, the same one as
 //    the school-admin switch; 5 wrong tries in 15 minutes locks it).
 //  - Every change is written to public.reward_log: who, what, to whom, how much, when, and from which address.
@@ -77,17 +77,22 @@ Deno.serve(async (req) => {
   if (!u?.user) return json({ error: "Not signed in." }, 401);
   const meEmail = (u.user.email ?? "").toLowerCase();
   const isOwner = meEmail === OWNER;
+  let xaEnabled = false;
   if (!isOwner) {
-    // The school account (26kush) can look here while the switch on the owner panel is on - but not change anything.
+    // The school account (26kush) is a full Rewards admin while the switch on the owner panel is on.
     const { data: xa } = await db.from("extra_admins").select("enabled").eq("email", meEmail).maybeSingle();
     if (!xa?.enabled) return json({ error: "Only the main admin account can give rewards." }, 403);
+    xaEnabled = true;
   }
 
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* empty */ }
   const action = String(body.action ?? "");
-  if (!isOwner && !LOOK_ONLY.has(action))
-    return json({ error: "Rewards can only be given or taken from the main admin account (the Google one), not the school account." }, 403);
+  // 11 Dec 2026: Shiv asked for the school account to make changes again while its admin switch is on.
+  // The safeguards from 3 Dec stay for everyone: gifts over BIG need the secret admin password, and every change
+  // is written to reward_log. Turning the switch off (owner panel) makes it a helper again at once.
+  if (!isOwner && !xaEnabled && !LOOK_ONLY.has(action))
+    return json({ error: "Rewards can only be changed by an admin account." }, 403);
 
   // Who did what, from where - kept for every change (reads aren't logged).
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "";

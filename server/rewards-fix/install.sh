@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rewards fix (3 Dec 2026): the school account can only look at Rewards; gifts over 1,000,000 need the secret
-# admin password; every change is logged in public.reward_log. Keeps a backup of the old function.
+# Rewards: the main admin account, and the school account while its admin switch is on (since 11 Dec 2026, at
+# Shiv's request). Gifts over 1,000,000 need the secret admin password; every change is logged in public.reward_log.
 #   Run:  sudo bash install.sh
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
