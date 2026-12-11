@@ -29,7 +29,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 
 /* left: who you're signing in to */
 .side{position:relative;overflow:hidden;background:var(--lead);color:#fff;padding:36px 38px;display:flex;flex-direction:column}
-.side .mk{width:54px;height:54px;border-radius:13px;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.6)}
+.side .mk{width:54px;height:54px;border-radius:13px;display:block;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 18px -6px rgba(0,0,0,.35)}
 .side .mk svg{width:54px;height:54px;display:block}
 .side .hi{margin:28px 0 6px;font-weight:500;opacity:.78}
 .side h1{margin:0;font-size:clamp(2rem,3.4vw,2.6rem);line-height:1.04;letter-spacing:-.035em;font-weight:700}
@@ -40,9 +40,9 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 .family .ics{gap:6px}.family .ics svg{width:26px;height:26px;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 .family span{margin-left:6px}
 /* a big, quiet copy of the mark, half off the edge */
-.ghost{position:absolute;right:-90px;bottom:-110px;width:330px;height:330px;opacity:.13;transform:rotate(-12deg);animation:drift 14s ease-in-out infinite alternate;pointer-events:none}
+.ghost{position:absolute;right:-80px;bottom:-120px;width:290px;height:290px;opacity:.12;transform:rotate(-12deg);animation:drift 14s ease-in-out infinite alternate;pointer-events:none}
 .ghost svg{width:100%;height:100%}
-.ghost svg rect:first-of-type{fill:transparent}
+.ghost{color:var(--lead)}
 @keyframes drift{to{transform:rotate(-4deg) translate(-14px,-10px)}}
 @media (prefers-reduced-motion:reduce){.ghost{animation:none}}
 
@@ -256,8 +256,11 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   document.body.dataset.lead = lead;
   var LEADC = { launchpad: "#3554D1", chausima: "#E0432E", hwl: "#111113" };
   document.querySelector('meta[name="theme-color"]').content = LEADC[lead];
-  $("mk").innerHTML = MARKS[lead];
-  $("ghost").innerHTML = MARKS[lead];
+  /* the sign-in service has its own mark (one account, three families); the page colour still follows the app */
+  var ACCOUNT = "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><radialGradient id=\"hlA\" cx=\"34%\" cy=\"28%\" r=\"70%\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".42\"/><stop offset=\".45\" stop-color=\"#fff\" stop-opacity=\".08\"/><stop offset=\"1\" stop-color=\"#000\" stop-opacity=\".22\"/></radialGradient><clipPath id=\"ballA\"><circle cx=\"32\" cy=\"32\" r=\"28\"/></clipPath></defs><rect width=\"64\" height=\"64\" rx=\"13\" fill=\"#FFFFFF\"/><g clip-path=\"url(#ballA)\"><path d=\"M32.00 32.00 Q17.78 22.04 32.00 4.00 A28.0 28.0 0 0 1 56.25 46.00 Q47.73 24.66 32.00 32.00Z\" fill=\"#E0432E\"/><path d=\"M32.00 32.00 Q47.73 24.66 56.25 46.00 A28.0 28.0 0 0 1 7.75 46.00 Q30.49 49.29 32.00 32.00Z\" fill=\"#3554D1\"/><path d=\"M32.00 32.00 Q30.49 49.29 7.75 46.00 A28.0 28.0 0 0 1 32.00 4.00 Q17.78 22.04 32.00 32.00Z\" fill=\"#2A2A30\"/><circle cx=\"32\" cy=\"32\" r=\"28\" fill=\"url(#hlA)\"/><path d=\"M32.0 32.0 Q17.78 22.04 32.00 2.00\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M32.0 32.0 Q47.73 24.66 57.98 47.00\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M32.0 32.0 Q30.49 49.29 6.02 47.00\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\"/></g><circle cx=\"32\" cy=\"32\" r=\"5.6\" fill=\"#fff\"/><circle cx=\"32\" cy=\"32\" r=\"28\" fill=\"none\" stroke=\"#000\" stroke-opacity=\".08\" stroke-width=\"1\"/></svg>";
+  var ACCOUNT_GHOST = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path d=\"M32.00 32.00 Q17.78 22.04 32.00 4.00 A28.0 28.0 0 0 1 56.25 46.00 Q47.73 24.66 32.00 32.00Z\" fill=\"#fff\"/><path d=\"M32.00 32.00 Q47.73 24.66 56.25 46.00 A28.0 28.0 0 0 1 7.75 46.00 Q30.49 49.29 32.00 32.00Z\" fill=\"#fff\"/><path d=\"M32.00 32.00 Q30.49 49.29 7.75 46.00 A28.0 28.0 0 0 1 32.00 4.00 Q17.78 22.04 32.00 32.00Z\" fill=\"#fff\"/><path d=\"M32 32 Q17.78 22.04 32.00 2.00\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M32 32 Q47.73 24.66 57.98 47.00\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M32 32 Q30.49 49.29 6.02 47.00\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"32\" r=\"5.6\" fill=\"currentColor\"/></svg>";
+  $("mk").innerHTML = ACCOUNT;
+  $("ghost").innerHTML = ACCOUNT_GHOST;
   var hr = new Date().getHours();
   $("hi").textContent = hr < 5 ? "Up late?" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   $("to").innerHTML = "with your Chausima Account, to continue to <b></b>"; $("to").querySelector("b").textContent = app;
