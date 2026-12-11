@@ -1,4 +1,4 @@
-/* SK OS installer slideshow */
+/* Spire OS installer slideshow */
 import QtQuick 2.0;
 import calamares.slideshow 1.0;
 Presentation {
@@ -7,7 +7,7 @@ Presentation {
     Timer { interval: 6000; running: presentation.activatedInCalamares; repeat: true; onTriggered: nextSlide() }
     Slide { Rectangle { anchors.fill: parent; color: "#1c2a6b"
         Text { anchors.centerIn: parent; color: "white"; font.pixelSize: 26; horizontalAlignment: Text.AlignHCenter
-               text: "Welcome to SK OS\nLinux with a Windows-style desktop" } } }
+               text: "Welcome to Spire OS\nLinux with a Windows-style desktop" } } }
     Slide { Rectangle { anchors.fill: parent; color: "#1c2a6b"
         Text { anchors.centerIn: parent; color: "white"; font.pixelSize: 22; horizontalAlignment: Text.AlignHCenter
                text: "Windows programs (.exe) open with Wine.\nSteam runs Windows games with Proton." } } }

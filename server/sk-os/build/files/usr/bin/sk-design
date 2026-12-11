@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SK Design: Chausima Design's apps (photo, vector, 3D, music and more) in their own window on SK OS.
+# SK Design: Chausima Design's apps (photo, vector, 3D, music and more) in their own window on Spire OS.
 import os, sys
 import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1")

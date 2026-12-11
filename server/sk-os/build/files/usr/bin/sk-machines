@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SK Machines: virtual machines for SK OS, in the style of VMware Workstation.
+"""SK Machines: virtual machines for Spire OS, in the style of VMware Workstation.
 Runs other operating systems (Windows 11, Windows 10, Linux, ...) in a window, using QEMU with KVM (the fast,
 built-in virtualisation of Linux). Each machine lives in ~/SK Machines/<name>/ (machine.json, disk.qcow2, and for
 Windows 11 its own UEFI variables and TPM). Snapshots are kept inside the disk file.

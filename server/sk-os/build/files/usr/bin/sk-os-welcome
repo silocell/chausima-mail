@@ -1,18 +1,18 @@
 #!/bin/bash
-# SK OS's welcome window (once per user, or any time from the menu with --show)
+# Spire OS's welcome window (once per user, or any time from the menu with --show)
 MARK="$HOME/.config/sk-os-welcomed"
 [ "$1" = "--show" ] || [ ! -e "$MARK" ] || exit 0
 mkdir -p "$HOME/.config"; touch "$MARK"
-choice=$(zenity --list --title="Welcome to SK OS $(cat /usr/share/sk-os/version)" --width=520 --height=400 \
-  --text="SK OS is Linux (Ubuntu inside) with a Windows-style desktop.\nWhat would you like to do?" \
+choice=$(zenity --list --title="Welcome to Spire OS $(cat /usr/share/sk-os/version)" --width=520 --height=400 \
+  --text="Spire OS is Linux (Ubuntu inside) with a Windows-style desktop.\nWhat would you like to do?" \
   --column="" --column="" --hide-column=1 --print-column=1 \
-  install "Install SK OS on this computer" \
+  install "Install Spire OS on this computer" \
   exe "Apps from Windows, Android and Mac: how they run" \
   android "Set up Android apps" \
   bottles "Get Bottles (easy Windows apps)" \
   fullwin "Full Windows for Office / Adobe (WinBoat)" \
   machines "SK Machines: run Windows or Linux in a window" \
-  arch "Arch apps and the AUR (Arch inside SK OS)" \
+  arch "Arch apps and the AUR (Arch inside Spire OS)" \
   vmware "VMware Workstation Pro (free)" \
   design "Open SK Design" \
   games "Games: Steam, Epic, GOG (Windows games with Proton)" \

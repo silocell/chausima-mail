@@ -1,4 +1,4 @@
-# SK OS defaults: dark Arc theme, Papirus icons, the SK OS wallpaper, a Windows-style bottom panel (Cinnamon's own)
+# Spire OS defaults: dark Arc theme, Papirus icons, the Spire OS wallpaper, a Windows-style bottom panel (Cinnamon's own)
 [org.cinnamon.desktop.background]
 picture-uri='file:///usr/share/backgrounds/sk-os/sk-os.png'
 picture-options='zoom'

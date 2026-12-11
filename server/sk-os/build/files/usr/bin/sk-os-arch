@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SK OS: Arch Linux inside SK OS (Distrobox + Podman). Ubuntu stays the steady base; the Arch box adds
+# Spire OS: Arch Linux inside Spire OS (Distrobox + Podman). Ubuntu stays the steady base; the Arch box adds
 # Arch's newest packages and the AUR. Apps installed in it appear in the normal apps menu.
 #   sk-os-arch                open an Arch terminal (sets Arch up the first time)
 #   sk-os-arch install PKG..  install from Arch or the AUR, and add its apps to the menu
@@ -12,7 +12,7 @@ set -uo pipefail
 BOX=arch
 IMAGE=docker.io/library/archlinux:latest
 gui() { [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
-say() { if [ -t 1 ] || ! gui; then echo "$*"; else zenity --info --width=460 --title="Arch in SK OS" --text="$*" 2>/dev/null; fi; }
+say() { if [ -t 1 ] || ! gui; then echo "$*"; else zenity --info --width=460 --title="Arch in Spire OS" --text="$*" 2>/dev/null; fi; }
 # opened from the menu without a terminal: carry on inside one
 if [ ! -t 0 ] && gui && [ "${SKOS_IN_TERM:-}" != 1 ]; then
   exec x-terminal-emulator -e env SKOS_IN_TERM=1 bash -c "$(printf '%q ' "$0" "$@"); echo; read -rp 'Press Enter to close'"
@@ -23,7 +23,7 @@ have_box() { podman container exists "$BOX" 2>/dev/null; }
 inbox() { distrobox enter "$BOX" -- "$@"; }
 setup() {
   have_box && return 0
-  echo "Setting up Arch Linux inside SK OS (first time only: about 600 MB to download)..."
+  echo "Setting up Arch Linux inside Spire OS (first time only: about 600 MB to download)..."
   distrobox create --yes --name "$BOX" --image "$IMAGE" || { say "Couldn't set up Arch (are you online?)"; exit 1; }
   # yay: installs from Arch and the AUR with one command
   inbox bash -lc '
@@ -40,7 +40,7 @@ apps_of() { inbox bash -c 'pacman -Qlq "$@" 2>/dev/null | grep -E "^/usr/share/a
 
 cmd="${1:-shell}"; shift 2>/dev/null || true
 case "$cmd" in
-  shell) setup; echo "This is Arch Linux inside SK OS. Install with: yay -S <name>   (exit to leave)"; exec distrobox enter "$BOX" ;;
+  shell) setup; echo "This is Arch Linux inside Spire OS. Install with: yay -S <name>   (exit to leave)"; exec distrobox enter "$BOX" ;;
   install)
     [ $# -gt 0 ] || { echo "usage: sk-os-arch install <package> [...]"; exit 1; }
     setup

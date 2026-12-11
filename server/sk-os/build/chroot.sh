@@ -114,7 +114,7 @@ rm -f /tmp/winboat.deb
 # new users can use Docker and virtual machines straight away
 sed -i 's/^#\?EXTRA_GROUPS=.*/EXTRA_GROUPS="docker kvm libvirt"/; s/^#\?ADD_EXTRA_GROUPS=.*/ADD_EXTRA_GROUPS=1/' /etc/adduser.conf 2>/dev/null || true
 
-say "the best of Arch too: Arch inside SK OS (Distrobox + Podman, with yay and the AUR); Pacstall (AUR-style installs for Ubuntu)"
+say "the best of Arch too: Arch inside Spire OS (Distrobox + Podman, with yay and the AUR); Pacstall (AUR-style installs for Ubuntu)"
 opt distrobox podman uidmap
 PACSTALL=$(wget -qO- https://api.github.com/repos/pacstall/pacstall/releases/latest | grep -o 'https://[^"]*\.deb' | head -1 || true)
 if [ -n "$PACSTALL" ] && wget -q "$PACSTALL" -O /tmp/pacstall.deb && $APT install /tmp/pacstall.deb >/dev/null 2>&1; then echo "  + pacstall"
@@ -124,16 +124,16 @@ rm -f /tmp/pacstall.deb
 say "installer (Calamares)"
 opt calamares
 
-say "SK OS name everywhere (os-release, lsb-release, boot menu)"
+say "Spire OS name everywhere (os-release, lsb-release, boot menu)"
 VER_ID="${VERSION%%-*}"
 dpkg-divert --local --rename --add /usr/lib/os-release >/dev/null
 cat > /usr/lib/os-release <<EOF
-PRETTY_NAME="SK OS $VERSION"
-NAME="SK OS"
+PRETTY_NAME="Spire OS $VERSION"
+NAME="Spire OS"
 VERSION_ID="$VER_ID"
-VERSION="$VERSION (Rabbit)"
-VERSION_CODENAME=rabbit
-ID=skos
+VERSION="$VERSION (Summit)"
+VERSION_CODENAME=summit
+ID=spire
 ID_LIKE="ubuntu debian"
 HOME_URL="https://github.com/silocell/sk-os"
 SUPPORT_URL="https://github.com/silocell/sk-os/issues"
@@ -143,10 +143,10 @@ UBUNTU_CODENAME=noble
 EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 dpkg-divert --local --rename --add /etc/lsb-release >/dev/null
-printf 'DISTRIB_ID=SKOS\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="SK OS %s"\n' "$VER_ID" "$VERSION" > /etc/lsb-release
-printf 'SK OS %s \\n \\l\n\n' "$VERSION" > /etc/issue
-printf 'SK OS %s\n' "$VERSION" > /etc/issue.net
-sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="SK OS"/' /etc/default/grub 2>/dev/null || echo 'GRUB_DISTRIBUTOR="SK OS"' >> /etc/default/grub
+printf 'DISTRIB_ID=Spire\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Spire OS %s"\n' "$VER_ID" "$VERSION" > /etc/lsb-release
+printf 'Spire OS %s \\n \\l\n\n' "$VERSION" > /etc/issue
+printf 'Spire OS %s\n' "$VERSION" > /etc/issue.net
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Spire OS"/' /etc/default/grub 2>/dev/null || echo 'GRUB_DISTRIBUTOR="Spire OS"' >> /etc/default/grub
 # boot splash: the Chausima Systems mark on the spinner theme
 cp /usr/share/sk-os/splash.png /usr/share/plymouth/themes/spinner/watermark.png
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 200 >/dev/null
@@ -156,9 +156,9 @@ say "defaults (theme, wallpaper, apps) and the live user"
 glib-compile-schemas /usr/share/glib-2.0/schemas
 chmod +x /usr/bin/sk-os-* 2>/dev/null || true
 # the live session's user and computer name
-sed -i 's/^export USERNAME=.*/export USERNAME="skcode"/; s/^export USERFULLNAME=.*/export USERFULLNAME="SK OS live"/; s/^export HOST=.*/export HOST="sk-os"/; s/^export BUILD_SYSTEM=.*/export BUILD_SYSTEM="Ubuntu"/' /etc/casper.conf
-grep -q FLAVOUR /etc/casper.conf || echo 'export FLAVOUR="SK OS"' >> /etc/casper.conf
-# the live user gets the "Install SK OS" icon on the desktop
+sed -i 's/^export USERNAME=.*/export USERNAME="skcode"/; s/^export USERFULLNAME=.*/export USERFULLNAME="Spire OS live"/; s/^export HOST=.*/export HOST="spire"/; s/^export BUILD_SYSTEM=.*/export BUILD_SYSTEM="Ubuntu"/' /etc/casper.conf
+grep -q FLAVOUR /etc/casper.conf || echo 'export FLAVOUR="Spire OS"' >> /etc/casper.conf
+# the live user gets the "Install Spire OS" icon on the desktop
 mkdir -p /etc/skel/Desktop
 [ -x /usr/bin/calamares ] && cp /usr/share/applications/sk-os-install.desktop /etc/skel/Desktop/ && chmod +x /etc/skel/Desktop/sk-os-install.desktop || true
 update-desktop-database /usr/share/applications 2>/dev/null || true
@@ -171,4 +171,4 @@ apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 rm -f /usr/sbin/policy-rc.d /etc/machine-id /var/lib/dbus/machine-id
 touch /etc/machine-id
-echo "SK OS $VERSION is set up."
+echo "Spire OS $VERSION is set up."

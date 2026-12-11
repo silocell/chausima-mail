@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the SK OS live/install ISO from Ubuntu 24.04 LTS ("noble") packages.
-#   sudo ./build/build.sh            -> out/sk-os-<version>-amd64.iso
+# Builds the Spire OS live/install ISO from Ubuntu 24.04 LTS ("noble") packages.
+#   sudo ./build/build.sh            -> out/spire-os-<version>-amd64.iso
 # Runs on an Ubuntu 24.04 machine (GitHub's ubuntu-24.04 runners). Needs about 25 GB free and an internet connection.
 # Steps: debootstrap a base system -> set it up inside a chroot (build/chroot.sh) -> squash it -> make a
 # bootable ISO (BIOS and UEFI) with GRUB.
@@ -30,7 +30,7 @@ mkdir -p "$WORK"; find "$WORK" -mindepth 1 -maxdepth 1 -exec rm -rf {} +   # emp
 mkdir -p "$CH" "$IMG/casper" "$IMG/boot/grub" "$OUT"
 debootstrap --arch=amd64 --variant=minbase "$SUITE" "$CH" "$MIRROR" >/dev/null
 
-say "SK OS files"
+say "Spire OS files"
 cp -a "$HERE/build/files/." "$CH/"
 mkdir -p "$CH/usr/share/sk-os" "$CH/usr/share/backgrounds/sk-os" "$CH/usr/share/pixmaps" "$CH/usr/share/icons/hicolor/256x256/apps"
 rsvg-convert -w 1920 -h 1080 "$HERE/branding/wallpaper.svg" -o "$CH/usr/share/backgrounds/sk-os/sk-os.png"
@@ -68,7 +68,7 @@ echo "squashfs: $(du -h "$IMG/casper/filesystem.squashfs" | cut -f1)"
 
 say "boot menu"
 touch "$IMG/sk-os"
-mkdir -p "$IMG/.disk"; echo "SK OS $VERSION amd64 ($(date -u +%Y%m%d))" > "$IMG/.disk/info"
+mkdir -p "$IMG/.disk"; echo "Spire OS $VERSION amd64 ($(date -u +%Y%m%d))" > "$IMG/.disk/info"
 cat > "$IMG/boot/grub/grub.cfg" <<EOF
 search --set=root --file /sk-os
 insmod all_video
@@ -76,23 +76,23 @@ set default="0"
 set timeout=8
 set color_normal=white/black
 set menu_color_highlight=black/light-cyan
-menuentry "Try or install SK OS $VERSION" {
+menuentry "Try or install Spire OS $VERSION" {
    linux /casper/vmlinuz boot=casper quiet splash ---
    initrd /casper/initrd
 }
-menuentry "SK OS (safe graphics)" {
+menuentry "Spire OS (safe graphics)" {
    linux /casper/vmlinuz boot=casper nomodeset quiet splash ---
    initrd /casper/initrd
 }
-menuentry "SK OS (text messages while starting)" {
+menuentry "Spire OS (text messages while starting)" {
    linux /casper/vmlinuz boot=casper ---
    initrd /casper/initrd
 }
 EOF
 
 say "ISO"
-ISO="$OUT/sk-os-$VERSION-amd64.iso"
-grub-mkrescue -o "$ISO" "$IMG" -- -volid "SK_OS" >/dev/null 2>&1
+ISO="$OUT/spire-os-$VERSION-amd64.iso"
+grub-mkrescue -o "$ISO" "$IMG" -- -volid "SPIRE_OS" >/dev/null 2>&1
 ( cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )
 ls -lh "$OUT"
 echo "done: $ISO"

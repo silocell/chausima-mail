@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Arch Apps (AUR)
-Comment=Arch Linux inside SK OS: the newest packages and the AUR, next to Ubuntu's
+Comment=Arch Linux inside Spire OS: the newest packages and the AUR, next to Ubuntu's
 Exec=sk-os-arch
 Icon=distributor-logo-archlinux
 Categories=System;

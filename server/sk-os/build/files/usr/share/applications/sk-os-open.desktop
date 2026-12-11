@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Open with SK OS
+Name=Open with Spire OS
 Comment=Runs apps from Windows, Android, Mac and other Linux systems
 Exec=sk-os-open %f
 Icon=sk-os

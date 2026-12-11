@@ -1,12 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D1D21"/><stop offset="1" stop-color="#0A0A0C"/></linearGradient>
-<radialGradient id="glow" cx="0.72" cy="0.42" r="0.55"><stop offset="0" stop-color="#E0432E" stop-opacity=".30"/><stop offset=".55" stop-color="#E0432E" stop-opacity=".06"/><stop offset="1" stop-color="#E0432E" stop-opacity="0"/></radialGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D1D21"/><stop offset="1" stop-color="#09090B"/></linearGradient>
+<radialGradient id="glow" cx="0.74" cy="0.86" r="0.6"><stop offset="0" stop-color="#E0432E" stop-opacity=".34"/><stop offset=".5" stop-color="#E0432E" stop-opacity=".07"/><stop offset="1" stop-color="#E0432E" stop-opacity="0"/></radialGradient>
+<linearGradient id="sp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".03"/></linearGradient>
 </defs>
 <rect width="1920" height="1080" fill="url(#bg)"/>
 <rect width="1920" height="1080" fill="url(#glow)"/>
-<g transform="translate(1500 540) scale(1.25)" fill="none">
-<path d="M245 -245A346 346 0 1 0 245 245" stroke="#E0432E" stroke-opacity=".22" stroke-width="150"/>
-<rect x="166" y="-97" width="194" height="194" rx="44" fill="#E0432E" fill-opacity=".28"/>
-</g>
+<path d="M1420 60 1556 830H1284Z" fill="url(#sp)"/>
+<rect x="1230" y="880" width="380" height="76" rx="22" fill="#E0432E" fill-opacity=".32"/>
 </svg>

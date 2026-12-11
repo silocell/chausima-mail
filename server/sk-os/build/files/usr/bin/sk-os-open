@@ -1,5 +1,5 @@
 #!/bin/bash
-# SK OS "open anything": picks the right way to run an app file from another system, by its type.
+# Spire OS "open anything": picks the right way to run an app file from another system, by its type.
 #   .exe .msi .bat .lnk  -> Wine (Windows)          .apk  -> Waydroid (Android)
 #   .dmg .pkg .app.zip   -> Darling, or opened as a folder (Mac)
 #   .deb -> installer    .rpm -> converted, then installed      .AppImage -> runs it
@@ -7,8 +7,8 @@
 f="$1"; [ -n "$f" ] || { zenity --error --text="Nothing to open."; exit 1; }
 name="$(basename "$f")"; ext="${name##*.}"; ext="${ext,,}"
 case "${name,,}" in *.pkg.tar.zst|*.pkg.tar.xz) ext=archpkg ;; esac
-ask() { zenity --question --width=440 --title="SK OS" --text="$1"; }
-info() { zenity --info --width=460 --title="SK OS" --text="$1"; }
+ask() { zenity --question --width=440 --title="Spire OS" --text="$1"; }
+info() { zenity --info --width=460 --title="Spire OS" --text="$1"; }
 term() { x-terminal-emulator -e bash -c "$1; echo; read -p 'Press Enter to close'"; }
 case "$ext" in
   exe|bat|cmd|com|lnk) exec wine start /unix "$f" ;;
@@ -19,7 +19,7 @@ case "$ext" in
     waydroid session start >/dev/null 2>&1 & sleep 6
     waydroid app install "$f" && info "Installed $name - find it in the menu under Waydroid, or open Android apps." ;;
   dmg|pkg)
-    if command -v darling >/dev/null && ask "$name is a Mac app.\n\nSK OS can try it with Darling (experimental: most Mac apps with windows don't work yet), or just open it to get the files out.\n\nTry running it with Darling?"; then
+    if command -v darling >/dev/null && ask "$name is a Mac app.\n\nSpire OS can try it with Darling (experimental: most Mac apps with windows don't work yet), or just open it to get the files out.\n\nTry running it with Darling?"; then
       term "darling shell installer -pkg '$f' -target / 2>/dev/null || darling shell hdiutil attach '$f'"
     else
       out="$HOME/Mac files/${name%.*}"; mkdir -p "$out"
@@ -28,7 +28,7 @@ case "$ext" in
     fi ;;
   deb) exec gdebi-gtk "$f" ;;
   rpm) ask "$name is a Fedora/openSUSE package. Convert it with alien and install it?" && term "cd /tmp && sudo alien -i --scripts '$f'" ;;
-  archpkg) ask "$name is an Arch Linux package. Install it into the Arch box (Arch inside SK OS)?" && term "sk-os-arch file '$f'" ;;
+  archpkg) ask "$name is an Arch Linux package. Install it into the Arch box (Arch inside Spire OS)?" && term "sk-os-arch file '$f'" ;;
   appimage) chmod +x "$f" && exec "$f" ;;
   jar) exec java -jar "$f" ;;
   flatpakref|flatpak|flatpakrepo) exec gnome-software --local-filename="$f" ;;

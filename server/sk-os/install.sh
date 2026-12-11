@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SK OS on HEH-Live: builds the SK OS ISO here (overnight) and serves the download.
+# Spire OS on HEH-Live: builds the Spire OS ISO here (overnight) and serves the download.
 #   sudo bash install.sh            set up, then build now (in the background, sharing evenly with YaCy)
 #   sudo bash install.sh --no-build set up only
 # The ISO is for PCs (x86-64). This server is ARM, so the build runs in a Docker container that imitates a PC
@@ -30,7 +30,7 @@ command -v mksquashfs >/dev/null && echo "mksquashfs: $(mksquashfs -version 2>&1
 say "the build command (sk-os-build)"
 cat > /usr/local/bin/sk-os-build <<'B'
 #!/usr/bin/env bash
-# Builds the SK OS ISO in an x86-64 Ubuntu container and publishes it. Run by sk-os-build.service.
+# Builds the Spire OS ISO in an x86-64 Ubuntu container and publishes it. Run by sk-os-build.service.
 set -uo pipefail
 if [ -d /mnt/launchpad-data ]; then DATA=/mnt/launchpad-data/sk-os; else DATA=/srv/sk-os; fi
 PUB="$DATA/public"; WORK="$DATA/work"; IN="$DATA/incoming"; LOG="$DATA/build.log"
@@ -42,7 +42,7 @@ import json, os, sys, time
 path, state, stage, version, started = sys.argv[1:]
 d = {"state": state, "stage": stage, "version": version, "started": started, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 # rough time left (minutes) from each stage: the PC-imitating steps are slow, squashing is native
-LEFT = [("getting ready", 240), ("tools", 235), ("base system", 225), ("SK OS files", 200), ("setting up inside", 195),
+LEFT = [("getting ready", 240), ("tools", 235), ("base system", 225), ("Spire OS files", 200), ("setting up inside", 195),
         ("kernel", 50), ("ready to squash", 45), ("squashing", 40), ("boot menu", 15), ("ISO", 12)]
 if state == "building":
     left = next((m for k, m in LEFT if stage.startswith(k) or k in stage), 120)
@@ -112,17 +112,22 @@ mv "$ISO" "$ISO.sha256" "$PUB/" 2>/dev/null || mv "$ISO" "$PUB/"
 NAME=$(basename "$ISO")
 ( cd "$PUB" && [ -f "$NAME.sha256" ] || sha256sum "$NAME" > "$NAME.sha256" )
 ln -sfn "$NAME" "$PUB/sk-os-latest-amd64.iso"; ln -sfn "$NAME.sha256" "$PUB/sk-os-latest-amd64.iso.sha256"
+ln -sfn "$NAME" "$PUB/spire-os-latest-amd64.iso"
+# files moved in from the build keep the build folder's SELinux label and owner-only permissions, and then Caddy
+# can't read them (the download link answers 403 while status.json, written here, works): give them the web label
+chmod 644 "$PUB/$NAME" "$PUB/$NAME.sha256" 2>/dev/null || true
+if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -t httpd_sys_content_t "$PUB/$NAME" "$PUB/$NAME.sha256" 2>/dev/null || true; fi
 # keep the newest two builds
-ls -t "$PUB"/sk-os-*-amd64.iso 2>/dev/null | grep -v latest | tail -n +3 | while read -r old; do rm -f "$old" "$old.sha256"; done
+ls -t "$PUB"/sk-os-*-amd64.iso "$PUB"/spire-os-*-amd64.iso 2>/dev/null | grep -v latest | tail -n +3 | while read -r old; do rm -f "$old" "$old.sha256"; done
 mountpoint -q "$WORK" && umount "$WORK"; rm -f "$DATA/work.img"
 rm -rf "$WORK" "$IN"
 status ready "done"
-echo "SK OS $VERSION is ready: $PUB/$NAME"
+echo "Spire OS $VERSION is ready: $PUB/$NAME"
 B
 chmod 755 /usr/local/bin/sk-os-build
 cat > /etc/systemd/system/sk-os-build.service <<'U'
 [Unit]
-Description=Build the SK OS ISO (imitates a PC on this ARM server; shares evenly with YaCy)
+Description=Build the Spire OS ISO (imitates a PC on this ARM server; shares evenly with YaCy)
 After=docker.service network-online.target
 [Service]
 Type=oneshot
@@ -140,13 +145,13 @@ cp $CF $CF.before-sk-os
 python3 - "$CF" "$DATA/public" <<'PY'
 import sys, re
 p, pub = sys.argv[1], sys.argv[2]; s = open(p).read()
-# an older SK OS route is replaced (re-running the installer updates it)
+# an older Spire OS route is replaced (re-running the installer updates it)
 s = re.sub(r"\t# sk-os-route:.*?\n\t}\n", "", s, flags=re.S)
 m = re.search(r"(?m)^[ \t]*# sk-gallery-route", s) or re.search(r"(?m)^[ \t]*# chausima-search: only the JSON search answer from YaCy\n", s) or \
     re.search(r"(?m)^[^\n#]*hehs-live\.duckdns\.org[^\n]*\{[ \t]*\n", s)
 if not m:
     print("Caddy: couldn't find where auth.chausima.com is set up"); sys.exit(1)
-add = f"""\t# sk-os-route: SK OS downloads (built by sk-os-build)
+add = f"""\t# sk-os-route: Spire OS downloads (built by sk-os-build)
 \thandle_path /sk-os/* {{
 \t\theader Access-Control-Allow-Origin "*"
 \t\t@status path /status.json
@@ -160,14 +165,19 @@ add = f"""\t# sk-os-route: SK OS downloads (built by sk-os-build)
 """
 pos = m.start() if "#" in m.group(0)[:20] else m.end()
 s = s[:pos] + add + s[pos:]
-open(p, "w").write(s); print("Caddy: SK OS route added")
+open(p, "w").write(s); print("Caddy: Spire OS route added")
 PY
+find "$DATA/public" -maxdepth 1 -type f \( -name '*.iso' -o -name '*.sha256' -o -name '*.json' -o -name '*.txt' \) -exec chmod 644 {} +
 if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -R -t httpd_sys_content_t "$DATA/public" 2>/dev/null || true; fi
 if caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; then echo "Caddy reloaded"
 else cp $CF.before-sk-os $CF; systemctl reload caddy; echo "Caddy: didn't validate - put back"; exit 1; fi
 [ -f "$DATA/public/status.json" ] || echo '{"state": "waiting", "stage": "not built yet"}' > "$DATA/public/status.json"
 sleep 2
 echo "status from outside: $(curl -s https://auth.chausima.com/sk-os/status.json | tr -d '\n' | head -c 200)"
+if [ -e "$DATA/public/sk-os-latest-amd64.iso" ]; then
+  code=$(curl -s -o /dev/null -r 0-1023 -w '%{http_code}' https://auth.chausima.com/sk-os/sk-os-latest-amd64.iso || true)
+  case "$code" in 200|206) echo "download link: working ($code)";; *) echo "download link: NOT working (answer $code)";; esac
+else echo "download link: no ISO built yet"; fi
 
 if [ "${1:-}" != "--no-build" ]; then
   say "building now (in the background, sharing the server evenly with YaCy; several hours)"
@@ -180,6 +190,6 @@ if [ "${1:-}" != "--no-build" ]; then
   fi
   [ -f "$DATA/public/last-error.txt" ] && { echo "(the last build failed - the end of its log:)"; tail -8 "$DATA/public/last-error.txt"; }
   echo
-  echo "SK OS IS BUILDING on the server - you can close this now."
+  echo "Spire OS IS BUILDING on the server - you can close this now."
   echo "Progress and the expected finish time: chausima.com/os"
 fi

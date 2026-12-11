@@ -1,4 +1,4 @@
-# SK OS
+# Spire OS
 
 **A free FlowOS alternative: Linux with a Windows-style desktop that runs apps from every system.** Made by Chausima Systems.
 
@@ -25,23 +25,23 @@ Releases have the ISO in parts (GitHub allows 2 GB per file). Download every par
 - Windows (Command Prompt): `copy /b sk-os-...iso.part0+sk-os-...iso.part1 sk-os-....iso`
 - Linux/Mac: `cat sk-os-...iso.part* > sk-os-....iso`
 
-Write it to a USB stick (Rufus, balenaEtcher or Ventoy), boot from it, and try SK OS without installing. The desktop has
-**Install SK OS** when you're ready. If it won't boot, turn off Secure Boot in the firmware settings.
+Write it to a USB stick (Rufus, balenaEtcher or Ventoy), boot from it, and try Spire OS without installing. The desktop has
+**Install Spire OS** when you're ready. If it won't boot, turn off Secure Boot in the firmware settings.
 
 **Needs:** a 64-bit PC, 4 GB RAM (8 GB for Android apps / Windows games), 25 GB of disk to install.
 
 ## Build it yourself
 
-On Ubuntu 24.04 with ~25 GB free: `sudo ./build/build.sh` -> `out/sk-os-<version>-amd64.iso`.
+On Ubuntu 24.04 with ~25 GB free: `sudo ./build/build.sh` -> `out/spire-os-<version>-amd64.iso`.
 GitHub Actions builds every change, boots it in a virtual machine (BIOS and UEFI) and keeps screenshots.
 
 - `build/build.sh` - base system, squashfs, bootable ISO (GRUB, BIOS + UEFI)
-- `build/chroot.sh` - packages, desktop, Wine/Steam/Waydroid/Flatpak, SK OS name and look
+- `build/chroot.sh` - packages, desktop, Wine/Steam/Waydroid/Flatpak, Spire OS name and look
 - `build/files/` - settings copied into the system (theme defaults, login screen, launchers, installer, welcome)
 - `branding/` - wallpaper, logo and boot splash (the Chausima Systems mark)
 
 ## Notes
 
-SK OS isn't made by or connected with Canonical, Ubuntu, Microsoft or Windows. It's built from Ubuntu's packages and
-carries its own name and artwork. **All rights reserved**: SK OS's own scripts, settings and artwork may not be copied, changed or redistributed without permission, but anyone may download and use SK OS for free, personally or commercially (see [LICENSE](LICENSE)). The open-source programs inside SK OS keep their own licences.
+Spire OS isn't made by or connected with Canonical, Ubuntu, Microsoft or Windows. It's built from Ubuntu's packages and
+carries its own name and artwork. **All rights reserved**: Spire OS's own scripts, settings and artwork may not be copied, changed or redistributed without permission, but anyone may download and use Spire OS for free, personally or commercially (see [LICENSE](LICENSE)). The open-source programs inside Spire OS keep their own licences.
 See [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).

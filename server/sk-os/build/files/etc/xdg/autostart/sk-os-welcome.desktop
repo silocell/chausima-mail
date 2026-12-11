@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=SK OS welcome
+Name=Spire OS welcome
 Exec=sk-os-welcome
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
