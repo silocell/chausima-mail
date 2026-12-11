@@ -3,7 +3,9 @@
 # info@chausima.com opens again.
 #   1. The sign-in service (Supabase) sends its emails (reset password, confirm, magic link) through Brevo,
 #      from auth@chausima.com, shown as "Chausima Account".
-#   2. info@chausima.com: the "support paused" filter is switched off, the paused emails go back to the Inbox for
+#   2. Forgot? on auth.chausima.com sends a reset link; chausima.com/account lets every account (Launchpad ones too)
+#      change its own password (current one checked first) and name, and the name shows on the Launchpad too.
+#   3. info@chausima.com: the "support paused" filter is switched off, the paused emails go back to the Inbox for
 #      the help desk, and the info@ logger starts again (mail-fix/pause-support.sh --resume).
 # Before running: chausima.com is verified in Brevo (DNS records added at GoDaddy), the relay route in Chausima Mail
 # Admin points at smtp-relay.brevo.com, and the auth@chausima.com mailbox exists.
@@ -63,6 +65,13 @@ docker ps --filter name=supabase-auth --format '{{.Names}}: {{.Status}}'
 say "sign-in page: Forgot? now sends a reset link"
 install -m 644 "$HERE/../auth/site/index.html" /srv/hwl-signin/index.html && chcon -t httpd_sys_content_t /srv/hwl-signin/index.html 2>/dev/null || true
 echo "auth.chausima.com updated"
+
+say "Chausima ID: everyone changes their own password and name (chausima.com/account)"
+FN=$SB/volumes/functions/chausima-id
+if [ -d $FN ]; then
+  cp "$HERE/../chausima-id/chausima-id/index.ts" "$HERE/../chausima-id/chausima-id/names.ts" $FN/ && chmod 644 $FN/*.ts
+  ( cd $SB && docker compose up -d --force-recreate --no-deps functions >/dev/null 2>&1 || docker restart supabase-edge-functions >/dev/null ) && echo "updated"
+else echo "Chausima ID isn't installed here - skipped"; fi
 
 say "info@chausima.com: open support again"
 if [ -s /etc/chausima-logger.env ]; then bash "$HERE/../mail-fix/pause-support.sh" --resume

@@ -7,7 +7,8 @@
      Apps allowed to use it are listed in clients.json next to this file (written by the installer).
    Endpoints (POST JSON unless noted):
      /signup {username,name,password}     /login {username,password}     /me (Authorization: Chausima <token>)
-     /password {old,new}                  /approve {req}  (after signing in on chausima.com/account)
+     /password {old,new}  (a Launchpad account changes its Launchpad password)   /name {name}  (also its Launchpad name)
+     /approve {req}  (after signing in on chausima.com/account)
      /launchpad {token}   sign in with a Launchpad account (Microsoft): the Launchpad sign-in's token is checked here,
                           and the person gets their own Chausima account, linked to it (made the first time)
      GET /.well-known/openid-configuration, GET /authorize, POST /token, GET|POST /userinfo, GET /jwks */
@@ -68,11 +69,11 @@ function over(k: string, max: number, ms: number) {
 }
 
 /* ---------- accounts ---------- */
-type Acct = { id: string; username: string; name: string; pass: string; disabled: boolean };
+type Acct = { id: string; username: string; name: string; pass: string; disabled: boolean; launchpad_id?: string | null };
 const cleanUser = (u: unknown) => String(u ?? "").trim().toLowerCase().replace(/@chausima\.com$/, "");
-const publicUser = (a: Acct) => ({ id: a.id, username: a.username, name: a.name, email: `${a.username}@${DOMAIN}` });
+const publicUser = (a: Acct) => ({ id: a.id, username: a.username, name: a.name, email: `${a.username}@${DOMAIN}`, launchpad: !!a.launchpad_id });
 async function find(username: string): Promise<Acct | null> {
-  const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("username", username).maybeSingle();
+  const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("username", username).maybeSingle();
   return data as Acct | null;
 }
 /* Someone with a real Chausima Mail mailbox (like the owner) can sign in with their mail password: the first time,
@@ -84,7 +85,7 @@ async function fromMailbox(username: string, pw: string): Promise<Acct | null> {
     if (!r.ok) { await r.body?.cancel(); return null; }
     const j = await r.json().catch(() => ({}));
     const nm = Object.values((j as any).accounts ?? {}).map((x: any) => String(x?.name ?? "")).find((n) => n && !n.includes("@")) || username;
-    const { data } = await db.from("chausima_accounts").insert({ username, name: nm.slice(0, 60), pass: await hashPw(pw) }).select("id,username,name,pass,disabled").single();
+    const { data } = await db.from("chausima_accounts").insert({ username, name: nm.slice(0, 60), pass: await hashPw(pw) }).select("id,username,name,pass,disabled,launchpad_id").single();
     return (data as Acct) ?? null;
   } catch { return null; }
 }
@@ -92,7 +93,7 @@ async function session(a: Acct) { return sign({ use: "session", sub: a.id, u: a.
 async function fromSession(req: Request): Promise<Acct | null> {
   const t = authz(req).replace(/^(Chausima|Bearer)\s+/i, "");
   const c = await verify(t, "session"); if (!c) return null;
-  const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("id", c.sub).maybeSingle();
+  const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("id", c.sub).maybeSingle();
   return data && !(data as Acct).disabled ? data as Acct : null;
 }
 
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
       if (!v || b64u(await crypto.subtle.digest("SHA-256", enc.encode(v))) !== code.cc) return json({ error: "invalid_grant" }, 400);
     }
     usedCodes.set(code.j, code.exp); for (const [k, e] of usedCodes) if (e < now()) usedCodes.delete(k);
-    const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("id", code.sub).maybeSingle();
+    const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("id", code.sub).maybeSingle();
     const a = data as Acct | null; if (!a || a.disabled) return json({ error: "invalid_grant" }, 400);
     const access = await sign({ use: "access", sub: a.id, cid: cl.id, exp: now() + 3600 });
     return json({ access_token: access, token_type: "Bearer", expires_in: 3600, id_token: await idToken(a, cl.id, code.n || undefined, cl.c.secret), scope: "openid profile email" });
@@ -155,7 +156,7 @@ Deno.serve(async (req) => {
   if (path === "/userinfo") {
     const t = authz(req).replace(/^Bearer\s+/i, "");
     const c = await verify(t, "access"); if (!c) return json({ error: "invalid_token" }, 401);
-    const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("id", c.sub).maybeSingle();
+    const { data } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("id", c.sub).maybeSingle();
     const a = data as Acct | null; if (!a || a.disabled) return json({ error: "invalid_token" }, 401);
     return json({ sub: a.id, name: a.name, preferred_username: a.username, email: `${a.username}@${DOMAIN}`, email_verified: true });
   }
@@ -172,7 +173,7 @@ Deno.serve(async (req) => {
     const np = nameProblem(name); if (np) return json({ ok: false, reason: np });
     if (pw.length < 8 || pw.length > 200) return json({ ok: false, reason: "Use a password of at least 8 characters." });
     if (pw.toLowerCase().includes(username)) return json({ ok: false, reason: "Don't put your username in your password." });
-    const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: await hashPw(pw) }).select("id,username,name,pass,disabled").single();
+    const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: await hashPw(pw) }).select("id,username,name,pass,disabled,launchpad_id").single();
     if (error) return json({ ok: false, reason: /duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : "Couldn't make the account just now." });
     return json({ ok: true, token: await session(data as Acct), user: publicUser(data as Acct) });
   }
@@ -187,7 +188,7 @@ Deno.serve(async (req) => {
     const { data: ud } = await db.auth.admin.getUserById(String(c.sub));
     const lu = ud?.user as any;
     if (!lu || (lu.banned_until && new Date(lu.banned_until) > new Date())) return json({ ok: false, reason: "That Launchpad account can't be used here." }, 403);
-    const { data: linked } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("launchpad_id", lu.id).maybeSingle();
+    const { data: linked } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("launchpad_id", lu.id).maybeSingle();
     let a = linked as Acct | null;
     if (!a) {
       const email = String(lu.email ?? "");
@@ -199,11 +200,11 @@ Deno.serve(async (req) => {
       let made: Acct | null = null;
       for (let i = 0; i < 20 && !made; i++) {
         const username = (i === 0 ? base : `${base}.${i + 1}`).replace(/\.$/, "");
-        const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: "launchpad$" + lu.id, launchpad_id: lu.id }).select("id,username,name,pass,disabled").single();
+        const { data, error } = await db.from("chausima_accounts").insert({ username, name, pass: "launchpad$" + lu.id, launchpad_id: lu.id }).select("id,username,name,pass,disabled,launchpad_id").single();
         if (!error) made = data as Acct;
         else if (!/duplicate|unique/i.test(error.message)) break;
         else if (/launchpad_id/i.test(error.message)) {   // made at the same moment by another tab
-          const { data: again } = await db.from("chausima_accounts").select("id,username,name,pass,disabled").eq("launchpad_id", lu.id).maybeSingle();
+          const { data: again } = await db.from("chausima_accounts").select("id,username,name,pass,disabled,launchpad_id").eq("launchpad_id", lu.id).maybeSingle();
           made = again as Acct | null; break;
         }
       }
@@ -224,12 +225,39 @@ Deno.serve(async (req) => {
   }
   const me = await fromSession(req);
   if (!me) return json({ ok: false, reason: "Sign in again." }, 401);
-  if (path === "/me") return json({ ok: true, user: publicUser(me) });
+  if (path === "/me") {
+    const u: Record<string, unknown> = publicUser(me);
+    if (me.launchpad_id) {   // a Launchpad account: show the address it signs in with, and whether it has a password
+      const { data: ud } = await db.auth.admin.getUserById(me.launchpad_id);
+      const lu = ud?.user as any;
+      if (lu) { u.launchpadEmail = lu.email ?? ""; u.hasPassword = (lu.identities ?? []).some((i: any) => i.provider === "email"); }
+    }
+    return json({ ok: true, user: u });
+  }
   if (path === "/password") {
     const b = await body();
     if (over("p:" + me.id, 5, 900_000)) return json({ ok: false, reason: "Too many tries. Wait a bit." }, 429);
-    if (!(await checkPw(String(b.old ?? ""), me.pass))) return json({ ok: false, reason: "Your current password isn't right." });
-    const nw = String(b.new ?? ""); if (nw.length < 8 || nw.length > 200) return json({ ok: false, reason: "Use a new password of at least 8 characters." });
+    const old = String(b.old ?? ""), nw = String(b.new ?? "");
+    if (nw.length < 8 || nw.length > 200) return json({ ok: false, reason: "Use a new password of at least 8 characters." });
+    if (nw === old) return json({ ok: false, reason: "Pick a new password that's different from the old one." });
+    if (me.launchpad_id) {
+      /* A Launchpad account changes its own Launchpad password: the current one is checked by the sign-in service
+         first, so a borrowed, signed-in device isn't enough to take the account over. */
+      const { data: ud } = await db.auth.admin.getUserById(me.launchpad_id);
+      const lu = ud?.user as any;
+      if (!lu?.email) return json({ ok: false, reason: "Couldn't find your Launchpad account." });
+      if (!(lu.identities ?? []).some((i: any) => i.provider === "email"))
+        return json({ ok: false, reason: "Your account signs in with Microsoft or Google, so it has no password here. Change it with them." });
+      const r = await fetch(Deno.env.get("SUPABASE_URL") + "/auth/v1/token?grant_type=password", {
+        method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "content-type": "application/json" },
+        body: JSON.stringify({ email: lu.email, password: old }) });
+      await r.body?.cancel();
+      if (!r.ok) return json({ ok: false, reason: "Your current password isn't right." });
+      const { error } = await db.auth.admin.updateUserById(me.launchpad_id, { password: nw });
+      if (error) return json({ ok: false, reason: /weak|short|pwned/i.test(error.message) ? "That password is too easy to guess. Try a longer one." : "Couldn't change it just now. Try again." });
+      return json({ ok: true });
+    }
+    if (!(await checkPw(old, me.pass))) return json({ ok: false, reason: "Your current password isn't right." });
     await db.from("chausima_accounts").update({ pass: await hashPw(nw) }).eq("id", me.id);
     return json({ ok: true });
   }
@@ -238,6 +266,8 @@ Deno.serve(async (req) => {
     if (!name || name.length > 60) return json({ ok: false, reason: "Type your name (up to 60 letters)." });
     const np = nameProblem(name); if (np) return json({ ok: false, reason: np });
     await db.from("chausima_accounts").update({ name }).eq("id", me.id);
+    // one account: the same name shows on the Launchpad too (the greeting, chat and so on)
+    if (me.launchpad_id) await db.from("profiles").update({ name }).eq("id", me.launchpad_id);
     return json({ ok: true, user: publicUser({ ...me, name }) });
   }
   if (path === "/approve") {
