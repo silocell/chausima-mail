@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sign in · HWL Systems</title>
+<title>Sign in · Chausima Account</title>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F5F5F7">
@@ -131,7 +131,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
         <div class="or">or</div>
         <form id="userForm" class="step" novalidate>
           <div class="field">
-            <label for="user" id="userLabel">Email or Chausima username</label>
+            <label for="user" id="userLabel">Email or username</label>
             <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
           </div>
           <button class="btn primary" id="next" type="submit">Continue</button>
@@ -188,7 +188,9 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
                     Google (your Launchpad account, linked to a Chausima account) or a Chausima username and password,
                     then continue to the app. A typed address picks the account kind by itself: a Chausima address or
                     a plain username is a Chausima account, any other email is a Launchpad account.
-   Remembers only the last address used on this device (never a password), like Google's account chooser. */
+   Remembers only the last address used on this device (never a password), like Google's account chooser.
+   To people it's all one Chausima Account, like a Google Account: a Launchpad account gets its Chausima account
+   automatically (chausima-id /launchpad links or makes it), so the page never asks which kind they have. */
 (function () {
   "use strict";
   var MARKS = {"launchpad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#3554D1\"/><path fill=\"#FFFFFF\" stroke=\"#FFFFFF\" stroke-width=\"2\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" d=\"M24 7 34 17V40L24 33.5 14 40V17ZM24 17.8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z\"/></svg>", "hwl": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#111113\"/><path fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"4.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M9 12V36M9 24H19.5M19.5 12V36L25.25 20 31 36V12M31 36H39.5\"/><rect class=\"edge\" x=\".6\" y=\".6\" width=\"46.8\" height=\"46.8\" rx=\"10.4\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\".2\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg>", "chausima": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#E0432E\"/><path fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"6\" d=\"M33.2 15.6A12.5 12.5 0 1 0 33.2 32.4\"/><rect x=\"29.5\" y=\"20.5\" width=\"7\" height=\"7\" rx=\"1.6\" fill=\"#FFFFFF\"/></svg>", "spire": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#111113\"/><path fill=\"#FFFFFF\" stroke=\"#FFFFFF\" stroke-width=\"1\" stroke-linejoin=\"round\" d=\"M24 6.5 29.6 32H18.4Z\"/><rect x=\"14.5\" y=\"35\" width=\"19\" height=\"5.5\" rx=\"1.6\" fill=\"#E0432E\"/><rect class=\"edge\" x=\".6\" y=\".6\" width=\"46.8\" height=\"46.8\" rx=\"10.4\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\".2\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"/></svg>"};
@@ -226,8 +228,8 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   $("ghost").innerHTML = MARKS[lead];
   var hr = new Date().getHours();
   $("hi").textContent = hr < 5 ? "Up late?" : hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-  $("to").innerHTML = "to continue to <b></b>"; $("to").querySelector("b").textContent = app;
-  $("family").innerHTML = '<span class="ics">' + MARKS.launchpad + MARKS.chausima + MARKS.spire + MARKS.hwl + '</span><span>One sign-in for every HWL Systems app</span>';
+  $("to").innerHTML = "with your Chausima Account, to continue to <b></b>"; $("to").querySelector("b").textContent = app;
+  $("family").innerHTML = '<span class="ics">' + MARKS.launchpad + MARKS.chausima + MARKS.spire + MARKS.hwl + '</span><span>One Chausima Account for the Launchpad, Mail, CTube and every other app</span>';
 
   var sb = null;
   try { sb = window.supabase.createClient(API, ANON, { auth: { flowType: "implicit", persistSession: true, autoRefreshToken: false, detectSessionInUrl: true, storageKey: "hwl-signin" } }); } catch (e) {}
@@ -256,7 +258,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
 
   function helpText() {
     $("help").textContent = sso ? "" : "At school? Use Continue with Microsoft.";
-    if (sso) { var a = document.createElement("a"); a.className = "link"; a.href = "https://chausima.com/account/?sso=" + encodeURIComponent(sso); a.textContent = "Create a Chausima account"; $("help").appendChild(a); }
+    if (sso) { var a = document.createElement("a"); a.className = "link"; a.href = "https://chausima.com/account/?sso=" + encodeURIComponent(sso); a.textContent = "Create a Chausima Account"; $("help").appendChild(a); }
   }
   helpText();
 
@@ -264,7 +266,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   function toPassword(u) {
     who = u; kind = kindOf(u);
     $("whoAv").textContent = initial(u);
-    $("whoKind").textContent = kind === "chausima" ? "Chausima account" : "Launchpad account";
+    $("whoKind").textContent = "Chausima Account";
     $("whoMail").textContent = kind === "chausima" && u.indexOf("@") < 0 && !sso ? u + "@chausima.com" : u;
     $("userEcho").value = u; $("pass").value = ""; $("err").textContent = "";
     $("forgot").href = kind === "chausima" ? "https://chausima.com/account/" : "https://civilinitiatives.org/";
@@ -274,7 +276,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   $("userForm").addEventListener("submit", function (e) {
     e.preventDefault(); $("err1").textContent = "";
     var u = $("user").value.trim();
-    if (!u) return ($("err1").textContent = "Type your email or Chausima username.");
+    if (!u) return ($("err1").textContent = "Type your email or username.");
     toPassword(u);
   });
   $("who").addEventListener("click", function () { who = ""; show("sChoose"); });
@@ -322,7 +324,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   function finishLaunchpad(session) {
     if (sso) return idCall("/launchpad", { token: session.access_token }).then(function (j) {
       sb.auth.signOut({ scope: "local" }).catch(function () {});
-      return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that Launchpad account here.");
+      return j.ok ? approve(j.token) : fail(j.reason || "Couldn't use that account here.");
     });
     handBack(session);
   }
