@@ -202,6 +202,14 @@ dialog#write.dragging .wform{outline:3px dashed var(--blue,#1f4fd8);outline-offs
 .search .menu{display:none}
 .avatar{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none;border:0;padding:0;background:#6b7785}
 .avatar.big{width:44px;height:44px;font-size:19px}
+.avatar.brand{background:none;border-radius:9px;overflow:hidden}.avatar.brand svg{width:100%;height:100%;display:block}
+.vb{display:inline-flex;vertical-align:-3px;margin-left:5px}.vb svg,.names .vb svg{width:17px;height:17px;color:#3554D1!important}
+.wb{display:inline-flex;vertical-align:-3px;margin-left:5px}.wb svg{width:15px;height:15px;color:#C4301F!important}
+.who .vb svg{width:15px;height:15px}
+.trustnote{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin:4px 0 14px;font-size:.92rem;line-height:1.45}
+.trustnote svg{width:20px;height:20px;flex:none;margin-top:1px}
+.trustnote.ok{background:color-mix(in srgb,#3554D1 8%,transparent);color:inherit}.trustnote.ok svg{color:#3554D1}
+.trustnote.bad{background:color-mix(in srgb,#C4301F 12%,transparent);color:inherit;border:1px solid color-mix(in srgb,#C4301F 35%,transparent)}.trustnote.bad svg{color:#C4301F}
 .me-btn{cursor:pointer;margin-left:auto}
 .menu-pop{position:absolute;right:12px;top:58px;z-index:40;background:var(--card);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:12px;min-width:260px}
 .me-who{display:flex;align-items:center;gap:12px;padding:6px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px;overflow-wrap:anywhere}
@@ -790,6 +798,36 @@ function parseList(s) {
 }
 const okEmail = (e) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e);
 const AV = ["#E0432E", "#3554D1", "#8B3F9E", "#16916B", "#B86A2E", "#9B3B6E", "#3F7FA6", "#8A6A1F"];
+/* ---------- is it really from us? ----------
+   When mail arrives, our mail server checks who really sent it (DKIM, SPF, DMARC) and writes the answer at the very
+   top of the message, above anything the sender wrote. Only that top answer counts. Mail that says it's from one of
+   our own addresses gets the real mark and "Verified" when the check passed, and a warning when it failed. Faking
+   the "From" line isn't enough to get the mark. */
+const OURS = { "chausima.com": "chausima", "civilinitiatives.org": "launchpad" };
+const BRAND = {"chausima": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#E0432E\"/><path fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"6\" d=\"M33.2 15.6A12.5 12.5 0 1 0 33.2 32.4\"/><rect x=\"29.5\" y=\"20.5\" width=\"7\" height=\"7\" rx=\"1.6\" fill=\"#FFFFFF\"/></svg>", "launchpad": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" rx=\"11\" fill=\"#3554D1\"/><path fill=\"#FFFFFF\" stroke=\"#FFFFFF\" stroke-width=\"2\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" d=\"M24 7 34 17V40L24 33.5 14 40V17ZM24 17.8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z\"/></svg>"};
+function trust(m) {
+  const f = (((m && m.from) || [])[0] || {}).email || "", dom = f.toLowerCase().split("@")[1] || "";
+  if (!OURS[dom]) {
+    /* someone using our name with an address that isn't ours: "Chausima Account" <help@chausima-support.xyz> */
+    const nm = ((((m && m.from) || [])[0] || {}).name || "") + " " + dom;
+    return /chausima|homework launchpad|hwl ?systems|civilinitiatives/i.test(nm) ? { dom, brand: null, state: "lookalike" } : null;
+  }
+  const top = ((m["header:Authentication-Results:asText:all"] || [])[0] || "").toLowerCase().replace(/\s+/g, " ");
+  const by = top.split(";")[0].trim();
+  if (!top || !/chausima\.com|civilinitiatives\.org/.test(by)) return { dom, brand: OURS[dom], state: "unknown" };
+  const dm = top.match(/dmarc=(\w+)[^;]*/);
+  const from = dm && (dm[0].match(/header\.from=([^\s;]+)/) || [])[1];
+  if (dm && dm[1] === "pass" && (!from || from === dom)) return { dom, brand: OURS[dom], state: "verified" };
+  if (dm && /fail|reject|quarantine/.test(dm[1])) return { dom, brand: OURS[dom], state: "fake" };
+  if (/dkim=pass[^;]*header\.d=([^\s;]+)/.test(top) && RegExp.$1 === dom) return { dom, brand: OURS[dom], state: "verified" };
+  return { dom, brand: OURS[dom], state: "unknown" };
+}
+function sender(m, people, big) {
+  const t = people === m.from ? trust(m) : null;
+  if (t && t.state === "verified") return `<span class="avatar brand${big ? " big" : ""}" title="Verified: really from ${esc(t.dom)}" aria-hidden="true">${BRAND[t.brand]}</span>`;
+  return avatar(people, big);
+}
+const VBADGE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.4 1.8 3-.1.9 2.9 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.9-3-.1L12 21.5l-2.4-1.8-3 .1-.9-2.9-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.9 3 .1z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8.2 12.3l2.6 2.6 5-5.2"/></svg>';
 function avatar(a, big) {
   const x = (a && a[0]) || {}, label = (x.name || x.email || "?").trim(), ch = (label.match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase();
   let h = 0; for (const c of (x.email || label).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -918,7 +956,7 @@ document.addEventListener("click", (e) => {
 $("meBtn").onclick = () => { const h = !$("mePop").hidden; $("mePop").hidden = h; $("meBtn").setAttribute("aria-expanded", String(!h)); };
 
 /* ---------- message list ---------- */
-const LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment", "header:List-Unsubscribe:asText"];
+const LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment", "header:List-Unsubscribe:asText", "header:Authentication-Results:asText:all"];
 let listCache = new Map();
 async function loadList(more) {
   if (!S.box) return;
@@ -967,8 +1005,8 @@ function drawList() {
     return `${head}<li class="${unread ? "unread" : ""}${picked ? " picked" : ""}${S.cur === id ? " cur" : ""}" data-li="${esc(id)}">
       <div class="swipe-bg" aria-hidden="true"><span class="l">${canArchive ? "Archive" : "Bin"}</span><span class="r">${inTrash ? "" : "Bin"}</span></div>
       <button class="row" data-id="${esc(id)}" aria-current="${S.open === id}">
-      ${avatar(people)}
-      <span class="who">${sentish ? "To: " : ""}${esc(who(people))}</span><span class="when">${esc(when(m.receivedAt))}</span>
+      ${sender(m, people)}
+      <span class="who">${sentish ? "To: " : ""}${esc(who(people))}${sentish ? "" : (trust(m) || {}).state === "verified" ? '<span class="vb" title="Verified: really from ' + esc(trust(m).dom) + '">' + VBADGE + "</span>" : /fake|lookalike/.test((trust(m) || {}).state) ? '<span class="wb" title="Careful: not really from Chausima"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Careful"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg></span>' : ""}</span><span class="when">${esc(when(m.receivedAt))}</span>
       <span class="subj">${k["chz-pinned"] ? '<svg class="pinmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Pinned"><path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/></svg>' : ""}${k["chz-reminded"] ? '<span class="remtag">Reminder</span>' : ""}${esc(m.subject || "(no subject)")}</span><span class="pre">${m.hasAttachment ? '<svg class="clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-label="Has attachment"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg>' : ""}${esc(m.preview || "")}</span>
       ${unread ? '<span class="sr">Unread</span>' : ""}</button>
       <button class="pick" data-pick="${esc(id)}" role="checkbox" aria-checked="${picked}" aria-label="Select message from ${esc(who(people))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button>
@@ -1055,6 +1093,7 @@ function drawMsg(m) {
   const inTrash = S.box && S.box.role === "trash";
   const isDraft = (m.keywords || {})["$draft"];
   const f = (m.from || [])[0] || {};
+  const tr = trust(m);
   const starred = !!(m.keywords || {})["$flagged"];
   const tb = (act, label, path, extra = "") => `<button class="iconbtn" data-act="${act}" title="${label}" aria-label="${label}" ${extra}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></button>`;
   sheet.innerHTML = `<div class="toolbar">
@@ -1070,9 +1109,12 @@ function drawMsg(m) {
   </div>
   <article class="paperslip">
     <h2>${esc(m.subject || "(no subject)")}</h2>
-    <div class="from">${avatar(m.from, true)}
-      <div class="names"><b>${esc(f.name || f.email || "(unknown sender)")}</b><span>${f.name ? esc(f.email) + " · " : ""}to ${esc(addrs(m.to) || "(nobody)")}${m.cc && m.cc.length ? ", cc " + esc(addrs(m.cc)) : ""}</span></div>
+    <div class="from">${sender(m, m.from, true)}
+      <div class="names"><b>${esc(f.name || f.email || "(unknown sender)")}${tr && tr.state === "verified" ? `<span class="vb" title="Chausima Mail checked: this really came from ${esc(tr.dom)}">${VBADGE}</span>` : ""}</b><span>${f.name ? esc(f.email) + " · " : ""}to ${esc(addrs(m.to) || "(nobody)")}${m.cc && m.cc.length ? ", cc " + esc(addrs(m.cc)) : ""}</span></div>
       <time datetime="${esc(m.receivedAt)}">${esc(when(m.receivedAt, true))}</time></div>
+    ${tr && tr.state === "verified" ? `<div class="trustnote ok">${VBADGE}<span><b>Verified.</b> Chausima Mail checked that this really came from ${esc(tr.dom)}.</span></div>` : ""}
+    ${tr && tr.state === "lookalike" ? `<div class="trustnote bad" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>Careful: this uses our name, but it's from ${esc(tr.dom)}, not chausima.com.</b> Real Chausima emails only come from @chausima.com and show the Verified tick. Don't open its links or reply with any details.</span></div>` : ""}
+    ${tr && tr.state === "fake" ? `<div class="trustnote bad" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>Careful: this isn't really from ${esc(tr.dom)}.</b> It only says it is. Don't open its links, download anything or reply with any details. Real Chausima emails show the Verified tick.</span></div>` : ""}
     <div id="confirmSlot"></div>
     ${remote ? `<div class="imgnote" id="imgNote"><span>Pictures from the internet are hidden, so senders can't tell you opened this.</span><button data-act="imgs">Show pictures</button></div>` : ""}
     <div class="body" id="msgBody"></div>
@@ -1084,7 +1126,7 @@ function drawMsg(m) {
     </div>
   </article>`;
   drawBody(html, text);
-  if (!isDraft && !inTrash) drawQuickReplies(m, text || (html ? new DOMParser().parseFromString(html, "text/html").body.textContent : ""), html, text);
+  if (!isDraft && !inTrash && !(tr && /fake|lookalike/.test(tr.state))) drawQuickReplies(m, text || (html ? new DOMParser().parseFromString(html, "text/html").body.textContent : ""), html, text);
   sheet.onclick = (e) => {
     const b = e.target.closest("[data-act],[data-att],#backBtn"); if (!b) return;
     if (b.id === "backBtn") { $("app").classList.remove("reading"); S.open = null; drawList(); return; }

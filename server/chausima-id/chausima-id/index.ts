@@ -8,6 +8,7 @@
    Endpoints (POST JSON unless noted):
      /signup {username,name,password}     /login {username,password}     /me (Authorization: Chausima <token>)
      /password {old,new}  (a Launchpad account changes its Launchpad password)   /name {name}  (also its Launchpad name)
+     /phrase {phrase}  (the security phrase shown in account emails; blank removes it)
      /approve {req}  (after signing in on chausima.com/account)
      /launchpad {token}   sign in with a Launchpad account (Microsoft): the Launchpad sign-in's token is checked here,
                           and the person gets their own Chausima account, linked to it (made the first time)
@@ -230,7 +231,10 @@ Deno.serve(async (req) => {
     if (me.launchpad_id) {   // a Launchpad account: show the address it signs in with, and whether it has a password
       const { data: ud } = await db.auth.admin.getUserById(me.launchpad_id);
       const lu = ud?.user as any;
-      if (lu) { u.launchpadEmail = lu.email ?? ""; u.hasPassword = (lu.identities ?? []).some((i: any) => i.provider === "email"); }
+      if (lu) {
+        u.launchpadEmail = lu.email ?? ""; u.hasPassword = (lu.identities ?? []).some((i: any) => i.provider === "email");
+        u.phrase = String(lu.user_metadata?.chz_phrase ?? "");
+      }
     }
     return json({ ok: true, user: u });
   }
@@ -269,6 +273,24 @@ Deno.serve(async (req) => {
     // one account: the same name shows on the Launchpad too (the greeting, chat and so on)
     if (me.launchpad_id) await db.from("profiles").update({ name }).eq("id", me.launchpad_id);
     return json({ ok: true, user: publicUser({ ...me, name }) });
+  }
+  if (path === "/phrase") {
+    /* The security phrase: shown in every account email (reset password, sign-in link...), so a fake email that
+       doesn't show it is easy to spot. Kept on the Launchpad account (user_metadata.chz_phrase); blank removes it. */
+    if (!me.launchpad_id) return json({ ok: false, reason: "Security phrases are for accounts that sign in with the Launchpad (they're the ones we send emails to)." });
+    if (over("ph:" + me.id, 10, 900_000)) return json({ ok: false, reason: "Too many tries. Wait a bit." }, 429);
+    const b = await body(); const phrase = String(b.phrase ?? "").trim().replace(/\s+/g, " ");
+    if (phrase && (phrase.length < 3 || phrase.length > 40)) return json({ ok: false, reason: "Use 3 to 40 letters." });
+    if (phrase && !/^[\p{L}\p{N} .,!?'&-]+$/u.test(phrase)) return json({ ok: false, reason: "Use letters, numbers and spaces only." });
+    if (/https?:|www\.|@|\.(com|org|net|uk)\b/i.test(phrase)) return json({ ok: false, reason: "No web or email addresses in a phrase." });
+    const np = phrase ? nameProblem(phrase) : null; if (np) return json({ ok: false, reason: "Pick a different phrase." });
+    const { data: ud } = await db.auth.admin.getUserById(me.launchpad_id);
+    const lu = ud?.user as any; if (!lu) return json({ ok: false, reason: "Couldn't find your Launchpad account." });
+    const meta = { ...(lu.user_metadata ?? {}) }; if (phrase) meta.chz_phrase = phrase; else delete meta.chz_phrase;
+    if (!phrase) meta.chz_phrase = null;   // updates merge, so a removed phrase is written as null
+    const { error } = await db.auth.admin.updateUserById(me.launchpad_id, { user_metadata: meta });
+    if (error) return json({ ok: false, reason: "Couldn't save it just now. Try again." });
+    return json({ ok: true, phrase });
   }
   if (path === "/approve") {
     const b = await body(); const r = await verify(String(b.req ?? ""), "authreq");
