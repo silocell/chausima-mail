@@ -1,41 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<defs><radialGradient id="g" cx="0.72" cy="0.38" r="0.9"><stop offset="0" stop-color="#3a6ff0"/><stop offset="0.45" stop-color="#1c2a6b"/><stop offset="1" stop-color="#0a0f2c"/></radialGradient>
-<linearGradient id="w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
+<defs><radialGradient id="g" cx="0.2" cy="0.1" r="1.15"><stop offset="0" stop-color="#C2412D"/><stop offset="0.38" stop-color="#7A3D73"/><stop offset="0.72" stop-color="#33408F"/><stop offset="1" stop-color="#1F1A2E"/></radialGradient>
+<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0"/></filter></defs>
 <rect width="1920" height="1080" fill="url(#g)"/>
-<path d="M0 820 C 480 700 960 960 1920 760 L1920 1080 L0 1080 Z" fill="#0a0f2c" opacity=".55"/>
-<path d="M0 760 C 560 640 1100 900 1920 680" stroke="url(#w)" stroke-width="60" fill="none"/>
-<g transform="translate(1180 230) scale(1.1)" opacity=".95">
-<g>
-  <!-- shadow -->
-  <ellipse cx="200" cy="452" rx="120" ry="14" fill="#0b1030" opacity="0.14"/>
-  <g transform="translate(0 0)">
-  <!-- ears -->
-  <path d="M146 150C120 90 112 30 134 14c22-14 46 30 52 120z" fill="#1c2a6b" stroke="#0b1030" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M146 136C132 92 128 52 138 40c10-8 26 26 30 92z" fill="#f4a7b9"/>
-  <path d="M254 150c26-60 34-120 12-136-22-14-46 30-52 120z" fill="#1c2a6b" stroke="#0b1030" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M254 136c14-44 18-84 8-96-10-8-26 26-30 92z" fill="#f4a7b9"/>
-  <!-- body: dark back, white front -->
-  <path d="M200 130c-90 0-138 80-138 170 0 92 58 146 138 146s138-54 138-146c0-90-48-170-138-170z" fill="#1c2a6b" stroke="#0b1030" stroke-width="6"/>
-  <path d="M200 176c-56 0-92 56-92 132 0 78 40 124 92 124s92-46 92-124c0-76-36-132-92-132z" fill="#ffffff"/>
-  <path d="M200 176c-56 0-92 56-92 132 0 22 4 42 10 58 8-60 40-120 82-120s74 60 82 120c6-16 10-36 10-58 0-76-36-132-92-132z" fill="#e9ecf5" opacity="0.6"/>
-  <!-- arms (paws held in front) -->
-  <path d="M120 300c-6 30 10 54 34 52 16-2 18-22 6-36-12-14-26-26-40-16z" fill="#1c2a6b" stroke="#0b1030" stroke-width="5"/>
-  <path d="M280 300c6 30-10 54-34 52-16-2-18-22-6-36 12-14 26-26 40-16z" fill="#1c2a6b" stroke="#0b1030" stroke-width="5"/>
-  <!-- face mask -->
-  <path d="M200 150c-52 0-80 34-80 66 0 34 34 58 80 58s80-24 80-58c0-32-28-66-80-66z" fill="#ffffff" stroke="#0b1030" stroke-width="5"/>
-  <ellipse cx="166" cy="192" rx="20" ry="25" fill="#ffffff" stroke="#0b1030" stroke-width="5"/><ellipse cx="234" cy="192" rx="20" ry="25" fill="#ffffff" stroke="#0b1030" stroke-width="5"/><circle cx="171" cy="198" r="10" fill="#0b1030"/><circle cx="229" cy="198" r="10" fill="#0b1030"/><circle cx="174" cy="194" r="3.5" fill="#ffffff"/><circle cx="232" cy="194" r="3.5" fill="#ffffff"/>
-  <!-- nose, mouth, teeth, cheeks -->
-  <path d="M188 226h24c0 10-6 16-12 16s-12-6-12-16z" fill="#f59a23" stroke="#d97706" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M200 242v8M200 250c-6 8-18 8-22 0M200 250c6 8 18 8 22 0" stroke="#0b1030" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <rect x="192" y="252" width="16" height="13" rx="3" fill="#ffffff" stroke="#0b1030" stroke-width="3"/>
-  <path d="M200 252v13" stroke="#0b1030" stroke-width="2"/>
-  <ellipse cx="146" cy="238" rx="13" ry="8" fill="#f4a7b9" opacity="0.8"/><ellipse cx="254" cy="238" rx="13" ry="8" fill="#f4a7b9" opacity="0.8"/>
-  </g>
-  <!-- feet, Tux-style orange -->
-  <path d="M118 430c-30 0-44 22-30 30 22 12 74 10 94 0 12-8 0-30-28-30z" fill="#f59a23" stroke="#d97706" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M282 430c30 0 44 22 30 30-22 12-74 10-94 0-12-8 0-30 28-30z" fill="#f59a23" stroke="#d97706" stroke-width="5" stroke-linejoin="round"/>
-  <!-- tail peeking out -->
-  <circle cx="330" cy="400" r="22" fill="#ffffff" stroke="#0b1030" stroke-width="5"/>
-</g></g>
-<text x="160" y="560" font-family="Ubuntu, Noto Sans, DejaVu Sans, sans-serif" font-weight="700" font-size="150" fill="#ffffff">SK OS</text>
+<path d="M0 860 C 520 760 1040 980 1920 820 L1920 1080 L0 1080 Z" fill="#1F1A2E" opacity=".5"/>
+<path d="M0 940 C 600 860 1200 1040 1920 930 L1920 1080 L0 1080 Z" fill="#15121D" opacity=".7"/>
+<rect width="1920" height="1080" filter="url(#n)"/>
+<g transform="translate(1500 640) scale(1.55)">  <!-- ground shadow -->
+  <ellipse cx="120" cy="222" rx="62" ry="7" fill="#1F1A2E" opacity=".12"/>
+  <!-- ears: left upright, right folded -->
+  <path d="M86 92 C70 58 68 22 82 12 C96 4 108 40 106 88 Z" fill="#1F1A2E"/>
+  <path d="M88 84 C79 58 78 32 85 25 C92 21 99 46 99 82 Z" fill="#E9806C"/>
+  <path d="M136 88 C138 54 150 26 166 26 C182 27 176 52 158 66 C152 71 148 80 148 92 Z" fill="#1F1A2E"/>
+  <path d="M142 82 C145 58 154 38 164 37 C172 38 167 52 156 61 C151 65 147 72 147 82 Z" fill="#E9806C"/>
+  <!-- body -->
+  <path d="M120 78 C82 78 60 110 58 152 C56 194 82 214 120 214 C158 214 184 194 182 152 C180 110 158 78 120 78 Z" fill="#1F1A2E"/>
+  <!-- belly -->
+  <path d="M120 128 C94 128 80 150 80 174 C80 198 98 210 120 210 C142 210 160 198 160 174 C160 150 146 128 120 128 Z" fill="#F7F1E6"/>
+  <!-- face patch -->
+  <path d="M120 92 C96 92 82 106 82 122 C82 140 98 150 120 150 C142 150 158 140 158 122 C158 106 144 92 120 92 Z" fill="#F7F1E6"/>
+  <!-- eyes -->
+  <ellipse cx="104" cy="117" rx="7.5" ry="9.5" fill="#1F1A2E"/><ellipse cx="136" cy="117" rx="7.5" ry="9.5" fill="#1F1A2E"/>
+  <circle cx="106.5" cy="113.5" r="2.6" fill="#fff"/><circle cx="138.5" cy="113.5" r="2.6" fill="#fff"/>
+  <!-- cheeks -->
+  <ellipse cx="92" cy="133" rx="7" ry="4.5" fill="#E9806C" opacity=".55"/><ellipse cx="148" cy="133" rx="7" ry="4.5" fill="#E9806C" opacity=".55"/>
+  <!-- nose + mouth -->
+  <path d="M114 128 h12 c0 4.5 -3 7 -6 7 s-6 -2.5 -6 -7z" fill="#E39B2D"/>
+  <path d="M120 135 v4 M120 139 c-3 4 -8 4 -10 0 M120 139 c3 4 8 4 10 0" fill="none" stroke="#1F1A2E" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- scarf -->
+  <path d="M78 150 C100 160 140 160 162 150 L164 162 C140 173 100 173 76 162 Z" fill="#C2412D"/>
+  <path d="M138 160 L146 192 L133 194 L129 164 Z" fill="#C2412D"/>
+  <path d="M135 173 L142 172 M137.5 183 L144.5 182" stroke="#E39B2D" stroke-width="3" stroke-linecap="round"/>
+  <!-- paws -->
+  <ellipse cx="88" cy="180" rx="10" ry="13" fill="#1F1A2E" transform="rotate(28 88 180)"/>
+  <ellipse cx="152" cy="180" rx="10" ry="13" fill="#1F1A2E" transform="rotate(-28 152 180)"/>
+  <!-- feet -->
+  <ellipse cx="96" cy="216" rx="20" ry="9" fill="#E39B2D"/>
+  <ellipse cx="144" cy="216" rx="20" ry="9" fill="#E39B2D"/>
+</g>
+<text x="150" y="560" font-family="Fraunces, Georgia, DejaVu Serif, serif" font-weight="600" font-size="150" fill="#F7F1E6" letter-spacing="-4">SK OS</text>
 </svg>
