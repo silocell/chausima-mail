@@ -8,18 +8,18 @@
 <link rel="icon" href="https://chausima.com/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://chausima.com/apps.js" defer></script>
 <style>
 :root{
-  --bg:#ffffff; --ink:#17245c; --text:#232838; --soft:#5f6680; --line:#e4e7f0; --well:#f3f5fa;
-  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+  --bg:#FDFCF9; --ink:#1E2655; --text:#1D223E; --soft:#64538C; --line:#E0E3F4; --well:#FBF8F2;
+  --display:"Fraunces",Georgia,serif; --body:"Atkinson Hyperlegible",system-ui,sans-serif;
 }
-@media (prefers-color-scheme:dark){:root{--bg:#0f1424;--ink:#e9ecf8;--text:#e3e6f0;--soft:#a2a9c2;--line:#263050;--well:#18203a;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1224;--ink:#EAECF7;--text:#DFE2F4;--soft:#979ECD;--line:#242A52;--well:#181D3A;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 var(--body)}
 a{color:inherit}
-:focus-visible{outline:3px solid #1f4fd8;outline-offset:3px;border-radius:10px}
+:focus-visible{outline:3px solid #3C4DBB;outline-offset:3px;border-radius:10px}
 [hidden]{display:none!important}
 
 .top{display:flex;align-items:center;gap:10px;padding:14px 20px}
@@ -36,14 +36,14 @@ h1{font:800 clamp(2.5rem,7vw,4.2rem)/.98 var(--display);letter-spacing:-.045em;c
 /* the bench: each app is a tool laid out on the table */
 .bench{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin:0;padding:0;list-style:none}
 .tool{position:relative;border:1.5px solid var(--line);border-radius:22px;padding:22px 22px 20px;display:grid;grid-template-columns:64px 1fr;gap:4px 16px;align-items:start;align-content:start;background:var(--bg)}
-.tool .mark{grid-row:span 2;width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:var(--c);color:#fff}
+.tool .mark{grid-row:span 2;width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:var(--c);color:#FDFCF9}
 .tool .mark img{width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block}
 .tool .mark svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tool h2{margin:2px 0 0;font:700 1.45rem/1.1 var(--display);letter-spacing:-.02em;color:var(--ink)}
 .tool p{margin:0;color:var(--soft);font-size:.98rem}
 .tool .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:700 .98rem var(--body);text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:none;cursor:pointer}
-.btn.go{background:var(--c);border-color:var(--c);color:#fff}
+.btn.go{background:var(--c);border-color:var(--c);color:#FDFCF9}
 .btn:hover{border-color:var(--c)}
 .btn.go:hover{filter:brightness(1.08)}
 .tool .ver{position:absolute;top:18px;right:20px;font-size:.8rem;color:var(--soft)}
@@ -62,6 +62,7 @@ footer a{color:var(--soft)}
 footer .dev{margin:14px 0 0;font-weight:700;color:var(--ink)}
 @media (max-width:520px){.tool{grid-template-columns:52px 1fr}.tool .mark{width:52px;height:52px;border-radius:15px}.tool .ver{position:static;grid-column:2}}
 </style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap"><link rel="stylesheet" href="https://chausima.com/type.css?v=1"><script src="https://chausima.com/skicons.js?v=1" defer></script>
 </head>
 <body>
 <header class="top">
