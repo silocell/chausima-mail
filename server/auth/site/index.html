@@ -7,8 +7,9 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F5F5F7">
-<link rel="icon" type="image/png" sizes="96x96" id="fav" href="https://chausima.com/email/chausima-96.png">
-<link rel="apple-touch-icon" href="https://chausima.com/apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" sizes="96x96" href="https://chausima.com/brand/account-96.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://chausima.com/brand/account-32.png">
+<link rel="apple-touch-icon" href="https://chausima.com/brand/account-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
@@ -253,8 +254,6 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   /* the left side takes the look of the app you're going to */
   var lead = sso || /chausima\.com$/.test(host) && host !== "auth.chausima.com" ? "chausima" : /civilinitiatives\.org$/.test(host) || !q.get("next") ? "launchpad" : "hwl";
   document.body.dataset.lead = lead;
-  /* the tab icon matches the app you are signing in to (PNG: Safari shows these in tabs, not SVG) */
-  try { document.getElementById("fav").href = "https://chausima.com/email/" + lead + "-96.png"; } catch (e) {}
   var LEADC = { launchpad: "#3554D1", chausima: "#E0432E", hwl: "#111113" };
   document.querySelector('meta[name="theme-color"]').content = LEADC[lead];
   $("mk").innerHTML = MARKS[lead];
