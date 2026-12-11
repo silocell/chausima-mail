@@ -38,7 +38,7 @@ GitHub Actions builds every change, boots it in a virtual machine (BIOS and UEFI
 - `build/build.sh` - base system, squashfs, bootable ISO (GRUB, BIOS + UEFI)
 - `build/chroot.sh` - packages, desktop, Wine/Steam/Waydroid/Flatpak, SK OS name and look
 - `build/files/` - settings copied into the system (theme defaults, login screen, launchers, installer, welcome)
-- `branding/` - wallpaper, logo and boot splash (the SK rabbit)
+- `branding/` - wallpaper, logo and boot splash (the Chausima Systems mark)
 
 ## Notes
 

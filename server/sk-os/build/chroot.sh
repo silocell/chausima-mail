@@ -147,7 +147,7 @@ printf 'DISTRIB_ID=SKOS\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DES
 printf 'SK OS %s \\n \\l\n\n' "$VERSION" > /etc/issue
 printf 'SK OS %s\n' "$VERSION" > /etc/issue.net
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="SK OS"/' /etc/default/grub 2>/dev/null || echo 'GRUB_DISTRIBUTOR="SK OS"' >> /etc/default/grub
-# boot splash: the SK rabbit on the spinner theme
+# boot splash: the Chausima Systems mark on the spinner theme
 cp /usr/share/sk-os/splash.png /usr/share/plymouth/themes/spinner/watermark.png
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 200 >/dev/null
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth >/dev/null
