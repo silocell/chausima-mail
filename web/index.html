@@ -6,31 +6,32 @@
 <title>Chausima Mail</title>
 <meta name="description" content="Chausima Mail: email for chausima.com.">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%23c8312b' stroke-width='5'/%3E%3Cpath d='M18 26h28v16H18z' fill='none' stroke='%23c8312b' stroke-width='4'/%3E%3Cpath d='M18 26l14 10 14-10' fill='none' stroke='%23c8312b' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%23C2412D' stroke-width='5'/%3E%3Cpath d='M18 26h28v16H18z' fill='none' stroke='%23C2412D' stroke-width='4'/%3E%3Cpath d='M18 26l14 10 14-10' fill='none' stroke='%23C2412D' stroke-width='4'/%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#c8312b">
+<meta name="theme-color" content="#F7F1E6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15121D" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Chausima Mail">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f3f5f7; --card:#ffffff; --ink:#17202a; --soft:#5b6673; --line:#dde2e7; --hover:#eceff3;
-  --red:#c8312b; --red-ink:#ffffff; --red-wash:#fbeceb; --sel:#e6ebf1; --ok:#1f7a4d;
-  --shadow:0 1px 2px rgba(23,32,42,.06),0 8px 24px rgba(23,32,42,.06);
+  --paper:#F7F1E6; --card:#FFFCF6; --ink:#1F1A2E; --soft:#655F70; --line:#E3D8C5; --hover:#EFE7D8;
+  --red:#C2412D; --red-ink:#ffffff; --red-wash:#F6DCD4; --sel:#FBEBCD; --ok:#2B7A64;
+  --shadow:0 1px 0 rgba(31,26,46,.04),0 10px 28px -14px rgba(31,26,46,.22);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#0f1317; --card:#161b21; --ink:#e7ebee; --soft:#9aa5b1; --line:#2a323b; --hover:#1d242c;
-  --red:#ff6a5c; --red-ink:#1a0d0b; --red-wash:#2c1816; --sel:#212a33; --ok:#5fd39a;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;
+  --paper:#15121D; --card:#1E1A29; --ink:#F6F0E5; --soft:#ACA4B8; --line:#332D44; --hover:#272236;
+  --red:#D24E38; --red-ink:#ffffff; --red-wash:#3A1F22; --sel:#3A2E1A; --ok:#5FBF9F;
+  --shadow:0 1px 0 rgba(0,0,0,.2),0 14px 30px -14px rgba(0,0,0,.6); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --paper:#0f1317; --card:#161b21; --ink:#e7ebee; --soft:#9aa5b1; --line:#2a323b; --hover:#1d242c;
-  --red:#ff6a5c; --red-ink:#1a0d0b; --red-wash:#2c1816; --sel:#212a33; --ok:#5fd39a;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;
+  --paper:#15121D; --card:#1E1A29; --ink:#F6F0E5; --soft:#ACA4B8; --line:#332D44; --hover:#272236;
+  --red:#D24E38; --red-ink:#ffffff; --red-wash:#3A1F22; --sel:#3A2E1A; --ok:#5FBF9F;
+  --shadow:0 1px 0 rgba(0,0,0,.2),0 14px 30px -14px rgba(0,0,0,.6); color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -188,9 +189,9 @@ dialog#write.dragging .wform{outline:3px dashed var(--blue,#1f4fd8);outline-offs
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ===== Gmail-style layout ===== */
-:root{--paper:#f6f8fc;--pill:#e9eef6;--hover:#eef2f8;--rowline:#eceff3;--compose:#fbe3e1;--compose-ink:#8f1f1a;--star:#e0a100}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0f1317;--pill:#1d242c;--hover:#1b2128;--rowline:#222a32;--compose:#3a1d1b;--compose-ink:#ffb4ab;--star:#ffcc4d}}
-:root[data-theme="dark"]{--paper:#0f1317;--pill:#1d242c;--hover:#1b2128;--rowline:#222a32;--compose:#3a1d1b;--compose-ink:#ffb4ab;--star:#ffcc4d}
+:root{--paper:#F7F1E6;--pill:#EFE7D8;--hover:#EFE7D8;--rowline:#E8DECD;--compose:#C2412D;--compose-ink:#ffffff;--star:#E39B2D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15121D;--pill:#272236;--hover:#272236;--rowline:#2B2539;--compose:#D24E38;--compose-ink:#ffffff;--star:#E9A23B}}
+:root[data-theme="dark"]{--paper:#15121D;--pill:#272236;--hover:#272236;--rowline:#2B2539;--compose:#D24E38;--compose-ink:#ffffff;--star:#E9A23B}
 #app{grid-template-columns:256px minmax(320px,440px) 1fr;grid-template-rows:64px 1fr;background:var(--paper)}
 .top{background:var(--paper);border-bottom:0;gap:8px;padding:0 12px 0 8px;position:relative}
 .brand{width:236px;padding-left:12px}
@@ -271,9 +272,9 @@ dialog#write.dragging .wform{outline:3px dashed var(--blue,#1f4fd8);outline-offs
 @media (max-width:820px){dialog#write{width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}dialog#write .wform{height:100%;max-height:100vh}dialog#write textarea{min-height:0}}
 
 /* ===== v2: postal details, selection, quick actions, swipe, reading toolbar ===== */
-:root{--air-red:#c8312b;--air-blue:#1f3a93;--pick:#1f3a93}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--air-red:#ff6a5c;--air-blue:#7f9cff;--pick:#9fb4ff}}
-:root[data-theme="dark"]{--air-red:#ff6a5c;--air-blue:#7f9cff;--pick:#9fb4ff}
+:root{--air-red:#C2412D;--air-blue:#33408F;--pick:#33408F}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--air-red:#D24E38;--air-blue:#7D8BE0;--pick:#A9B3EA}}
+:root[data-theme="dark"]{--air-red:#D24E38;--air-blue:#7D8BE0;--pick:#A9B3EA}
 .airmail{background:repeating-linear-gradient(135deg,var(--air-red) 0 12px,transparent 12px 18px,var(--air-blue) 18px 30px,transparent 30px 36px)}
 .top::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:repeating-linear-gradient(135deg,var(--air-red) 0 12px,transparent 12px 18px,var(--air-blue) 18px 30px,transparent 30px 36px)}
 dialog#write .whead{position:relative;padding-top:18px}
@@ -365,13 +366,19 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
 @media (prefers-reduced-motion:reduce){.msgs .row{transition:none!important}}
 .apps-slot{margin-left:auto;flex:none}
 @media (max-width:820px){.apps-slot{margin-left:0}}
+/* 2026-12 redesign: Fraunces headings, paper grain */
+body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .18 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+h1,h2,.brand span,#listTitle{font-family:"Fraunces",Georgia,serif;font-weight:600;letter-spacing:-.02em}
+.brand span{font-size:22px}
+#listTitle{font-size:28px;text-transform:none;letter-spacing:-.02em;color:var(--ink)}
+.btn.main,#wSend{border-radius:999px}
 </style>
 </head>
 <body>
-<div id="cmSleep" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:16px;background:#0f172a;color:#e2e8f0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-  <div style="max-width:440px;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:28px 24px;text-align:center">
-    <h1 style="margin:0 0 8px;font-size:1.5rem;color:#fff">Chausima Mail is asleep 😴</h1>
-    <p style="margin:0;color:#cbd5e1">Mail sleeps at night: 11 pm - 6 am on school nights, 1 - 6 am at weekends and in the holidays (UTC; UK clocks are 1 hour ahead in summer). New emails still arrive and are kept safe; you'll see them at 6 am.</p>
+<div id="cmSleep" hidden role="alertdialog" aria-modal="true" style="position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:16px;background:#15121D;color:#E7E0D4;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+  <div style="max-width:440px;background:#1E1A29;border:1px solid #332D44;border-radius:24px;padding:28px 24px;text-align:center">
+    <h1 style="margin:0 0 8px;font-size:1.5rem;color:#fff">Chausima Mail is asleep</h1>
+    <p style="margin:0;color:#ACA4B8">Mail sleeps at night: 11 pm - 6 am on school nights, 1 - 6 am at weekends and in the holidays (UTC; UK clocks are 1 hour ahead in summer). New emails still arrive and are kept safe; you'll see them at 6 am.</p>
   </div>
 </div>
 <script>
@@ -530,12 +537,12 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
    Usage (same as the old intro):  BrandIntro.play("home" | "site" | "chausima" | "hwl", { onDone })            */
 (function () {
   "use strict";
-  var PAL = ["#1f4fd8", "#c8312b", "#f2b705", "#1f8a55", "#7a4fd8"];
+  var PAL = ["#C2412D", "#E39B2D", "#2B7A64", "#33408F", "#7A3D73"];
   var SCENES = {
-    home:     { bg: "#ffffff", dark: "#0f1424", ink: "#17245c", word: "CHAUSIMA", sub: "ONE ACCOUNT FOR EVERYTHING" },
-    site:     { bg: "#fdfdf8", dark: "#1d2a24", ink: "#1f3a93", word: "CHAUSIMA", sub: "BUILT BY HWL SYSTEMS" },
-    chausima: { bg: "#ffffff", dark: "#151a24", ink: "#c8312b", word: "CHAUSIMA", sub: "MAIL" },
-    hwl:      { bg: "#ffffff", dark: "#10162a", ink: "#1f4fd8", word: "HWL", sub: "HOMEWORK LAUNCHPAD" }
+    home:     { bg: "#F7F1E6", dark: "#15121D", ink: "#1F1A2E", word: "CHAUSIMA", sub: "ONE ACCOUNT FOR EVERYTHING" },
+    site:     { bg: "#F7F1E6", dark: "#15121D", ink: "#33408F", word: "CHAUSIMA", sub: "BUILT BY HWL SYSTEMS" },
+    chausima: { bg: "#F7F1E6", dark: "#15121D", ink: "#C2412D", word: "CHAUSIMA", sub: "MAIL" },
+    hwl:      { bg: "#F7F1E6", dark: "#15121D", ink: "#33408F", word: "HWL", sub: "HOMEWORK LAUNCHPAD" }
   };
   var JOBS = ["layout", "type", "colour", "logo", "search", "safety", "icons", "grid", "links", "words", "spacing", "motion", "buttons", "checks"];
 
@@ -589,7 +596,7 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
     (function () {
       var o = document.createElement("canvas"), fs = Math.min(W * (sc.word.length > 4 ? 0.16 : 0.3), H * 0.32, 220);
       o.width = W; o.height = H; var g = o.getContext("2d");
-      g.fillStyle = "#000"; g.font = "800 " + fs + "px 'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif";
+      g.fillStyle = "#000"; g.font = "600 " + fs + "px 'Fraunces','Atkinson Hyperlegible',Georgia,serif";
       g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(sc.word, W / 2, H * 0.44);
       var step = Math.max(4, Math.round(fs / 26)), d = g.getImageData(0, 0, W, H).data;
       for (var y = 0; y < H; y += step) for (var x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 128) pts.push([x, y]);
@@ -648,7 +655,7 @@ kbd{display:inline-block;min-width:24px;text-align:center;padding:2px 7px;border
             ctx.lineWidth = 2; ctx.strokeStyle = b.col; ctx.globalAlpha = fadeBoxes * fl; roundRect(b.x, b.y, b.w, b.h, 10); ctx.stroke(); ctx.globalAlpha = fadeBoxes;
             if (b.title) {   // the title box gets the name, letter by letter
               var n = Math.ceil(sc.word.length * fl), fs = Math.min(b.h * 0.62, b.w / (sc.word.length * 0.62));
-              ctx.fillStyle = INK; ctx.font = "800 " + fs + "px 'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif";
+              ctx.fillStyle = INK; ctx.font = "600 " + fs + "px 'Fraunces','Atkinson Hyperlegible',Georgia,serif";
               ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sc.word.slice(0, n), b.x + b.w / 2, b.y + b.h / 2); ctx.textAlign = "left";
             }
           }
@@ -735,7 +742,7 @@ function parseList(s) {
   });
 }
 const okEmail = (e) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e);
-const AV = ["#c8312b", "#2f6f8f", "#6b5b95", "#2e7d5b", "#b5651d", "#8e3b6e", "#3d5a99", "#7a6a2a"];
+const AV = ["#C2412D", "#33408F", "#7A3D73", "#2B7A64", "#B86A2E", "#9B3B6E", "#3F7FA6", "#8A6A1F"];
 function avatar(a, big) {
   const x = (a && a[0]) || {}, label = (x.name || x.email || "?").trim(), ch = (label.match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase();
   let h = 0; for (const c of (x.email || label).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
