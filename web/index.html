@@ -837,11 +837,18 @@ function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.
 
 /* ---------- talking to the server ---------- */
 class MailError extends Error {}
-async function req(url, opts = {}) {
+async function req(url, opts = {}, again) {
   let r;
-  try { r = await fetch(url, { ...opts, headers: { Authorization: S.auth, ...(opts.headers || {}) } }); }
+  try { r = await fetch(url, { ...opts, cache: "no-store", credentials: "omit", headers: { Authorization: S.auth, ...(opts.headers || {}) } }); }
   catch { throw new MailError("Can't reach the mail server. Check your internet and try again."); }
-  if (r.status === 401) throw new MailError("AUTH");
+  if (r.status === 401) {
+    /* a "no" in the middle of a session: wait a moment and ask once more before giving up, and remember what the
+       server said, so the sign-in screen can show the real reason */
+    let why = ""; try { const t = await r.text(); try { const j = JSON.parse(t); why = j.detail || j.title || t; } catch { why = t; } } catch {}
+    S.lastNo = (why || "").replace(/\s+/g, " ").slice(0, 160) + ` (${new Date().toLocaleTimeString("en-GB")}, ${(opts.method || "GET")} ${String(url).replace(/^https?:\/\/[^/]+/, "")})`;
+    if (!again && S.acct) { await new Promise((ok) => setTimeout(ok, 1200)); return req(url, opts, true); }
+    throw new MailError("AUTH");
+  }
   if (!r.ok) throw new MailError(`The mail server said no (error ${r.status}). Try again in a minute.`);
   return r;
 }
@@ -904,7 +911,7 @@ function signOut(msg) {
 }
 $("outBtn").onclick = () => signOut("You've signed out.");
 function fail(err) {
-  if (err && err.message === "AUTH") return signOut("Please sign in again.");
+  if (err && err.message === "AUTH") return signOut("Please sign in again." + (S.lastNo ? " The mail server said: " + S.lastNo : ""));
   toast(err && err.message ? err.message : "Something went wrong. Try again.");
 }
 
