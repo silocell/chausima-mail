@@ -102,6 +102,9 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   .form{padding:22px 22px 18px}
 }
 @media (max-height:620px) and (min-width:761px){.side{padding:26px 30px}.form{padding:24px 32px 18px}.side .hi{margin-top:16px}}
+/* Chausima Mail: only the mail password works here, so no phone, Microsoft or account-reset links */
+body.tomail .mailhint{color:var(--soft,#6E6E73);font-size:13px;margin-top:14px}
+body.tomail #toCode, body.tomail #help, body.tomail #forgot1, body.tomail #forgot{display:none!important}
 </style>
 </head>
 <body data-lead="hwl">
@@ -262,6 +265,8 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
     ["ms", "gg", "toCode"].forEach(function (id) { var e = document.getElementById(id); if (e) e.hidden = true; });
     var orl = document.querySelector("#sChoose .or"); if (orl) orl.hidden = true;
     var ul = document.getElementById("userLabel"); if (ul) ul.textContent = "Your chausima.com address";
+    var hl = document.createElement("p"); hl.className = "mailhint"; hl.textContent = "Use your mail password. Forgot it? Ask the person who runs Chausima Mail.";
+    var uf = document.getElementById("userForm"); if (uf) uf.appendChild(hl);
   }
   var LEADC = { launchpad: "#3554D1", chausima: "#E0432E", hwl: "#111113" };
   document.querySelector('meta[name="theme-color"]').content = LEADC[lead];
