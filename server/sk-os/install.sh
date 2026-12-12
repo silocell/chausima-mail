@@ -116,7 +116,8 @@ ln -sfn "$NAME" "$PUB/spire-os-latest-amd64.iso"
 # files moved in from the build keep the build folder's SELinux label and owner-only permissions, and then Caddy
 # can't read them (the download link answers 403 while status.json, written here, works): give them the web label
 chmod 644 "$PUB/$NAME" "$PUB/$NAME.sha256" 2>/dev/null || true
-if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -t httpd_sys_content_t "$PUB/$NAME" "$PUB/$NAME.sha256" 2>/dev/null || true; fi
+if command -v selinuxenabled >/dev/null && selinuxenabled; then chcon -t httpd_sys_content_t "$PUB/$NAME" "$PUB/$NAME.sha256" 2>/dev/null || true
+  chcon -h -t httpd_sys_content_t "$PUB"/*latest* 2>/dev/null || true; fi   # the "latest" links too (a 0 KB download otherwise)
 # keep the newest two builds
 ls -t "$PUB"/sk-os-*-amd64.iso "$PUB"/spire-os-*-amd64.iso 2>/dev/null | grep -v latest | tail -n +3 | while read -r old; do rm -f "$old" "$old.sha256"; done
 mountpoint -q "$WORK" && umount "$WORK"; rm -f "$DATA/work.img"

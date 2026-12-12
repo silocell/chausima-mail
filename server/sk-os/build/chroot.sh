@@ -152,6 +152,10 @@ cp /usr/share/sk-os/splash.png /usr/share/plymouth/themes/spinner/watermark.png
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 200 >/dev/null
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth >/dev/null
 
+say "Windows and Mac commands in the terminal (sk-commands)"
+opt xclip tree traceroute espeak-ng
+grep -q sk-os/commands.sh /etc/bash.bashrc || printf '\n# Spire OS: Windows and Mac commands (type sk-commands)\n[ -r /usr/share/sk-os/commands.sh ] && . /usr/share/sk-os/commands.sh\n' >> /etc/bash.bashrc
+
 say "defaults (theme, wallpaper, apps) and the live user"
 glib-compile-schemas /usr/share/glib-2.0/schemas
 chmod +x /usr/bin/sk-os-* 2>/dev/null || true

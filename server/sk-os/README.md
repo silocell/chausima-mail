@@ -9,6 +9,9 @@
   - Android `.apk` - Waydroid (Android in a container; downloaded on first use)
   - Mac `.dmg` `.pkg` - opened as a folder to get the files out; Darling if it installs (experimental: few Mac apps run)
   - Linux `.deb` `.rpm` `.AppImage` `.flatpakref`, and Java `.jar`
+- **Windows and Mac commands in the terminal:** `dir`, `cls`, `ipconfig`, `tasklist`, `taskkill`, `shutdown /r`,
+  PowerShell's `Get-ChildItem` and `Get-FileHash`, and the Mac's `open`, `pbcopy`, `say`, `brew install`... all work.
+  Type `sk-commands` for the list (`touch ~/.no-sk-commands` turns them off)
 - **Games, like SteamOS:** Steam with Proton switched on for every game, Heroic (Epic, GOG, Amazon) and Lutris one click
   away, GameMode, MangoHud, 32-bit Vulkan drivers, SteamOS's memory settings, compressed memory (zram), the newer
   (HWE) kernel, and a one-click graphics-driver installer for NVIDIA
