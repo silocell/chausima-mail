@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Set a Chausima Mail account's password from the server (for when Mail Admin's form doesn't keep it).
-Asks for the mail admin's sign-in and the new password in hidden prompts. Nothing is printed, saved or logged.
+Asks for the mail admin's sign-in and the new password in hidden prompts.
+Forgot the ADMIN password? Add --recovery: the mail server is paused for a minute while a recovery copy starts with
+a one-time key that only this script knows, the admin password is set, then everything goes back to normal. Nothing is printed, saved or logged.
 Uses Stalwart's own management API (x:Account), so the server hashes and stores the password itself.
   Add --show to see what you type (each line wipes itself after Enter).
   Run (needs a keyboard, so ssh -t):  sudo python3 set-password.py            (asks which account; default auth)
@@ -24,9 +26,10 @@ def secret(prompt):
 BASE = "http://127.0.0.1:8080"
 USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
 
-def call(auth, calls, path="/jmap/", using=USING):
+def call(auth, calls, path="/jmap/", using=USING, base=None):
+    base = base or BASE
     body = json.dumps({"using": using, "methodCalls": calls}).encode()
-    rq = urllib.request.Request(BASE + path, data=body, method="POST",
+    rq = urllib.request.Request(base + path, data=body, method="POST",
                                 headers={"Authorization": auth, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(rq, timeout=20) as r: return r.status, json.loads(r.read() or b"{}")
@@ -55,10 +58,17 @@ def first(res, tag):
     return {}
 
 if not sys.stdin.isatty(): sys.exit("No keyboard here - run it with  ssh -t  so the hidden prompts work. Nothing changed.")
-who = (input("Account to set the password for [auth]: ").strip() or "auth").split("@")[0].lower()
-admin = input("Mail admin username [admin]: ").strip() or "admin"
-apw = secret("Mail admin password (hidden): ")
-A = basic(admin, apw); del apw
+RECOVERY = "--recovery" in sys.argv
+if RECOVERY:
+    import recovery   # forgot the admin password: a short-lived recovery copy of the mail server lets us in
+    who = (input("Account to set the password for [admin]: ").strip() or "admin").split("@")[0].lower()
+    A, BASE = recovery.start()
+    import atexit; atexit.register(recovery.finish)
+else:
+    who = (input("Account to set the password for [auth]: ").strip() or "auth").split("@")[0].lower()
+    admin = input("Mail admin username [admin]: ").strip() or "admin"
+    apw = secret("Mail admin password (hidden): ")
+    A = basic(admin, apw); del apw
 
 # find the account
 res = mgmt(A, [["x:Account/query", {}, "q"], ["x:Account/get", {"#ids": {"resultOf": "q", "name": "x:Account/query", "path": "/ids"},
@@ -84,6 +94,13 @@ if acct["id"] not in (s.get("updated") or {}):
     why = (s.get("notUpdated") or {}).get(acct["id"], {})
     sys.exit(f"The mail server didn't save it: {why.get('type','')} {why.get('description','')}. Nothing changed.")
 print("Saved.")
+
+if RECOVERY:
+    recovery.finish()   # back to the normal mail server
+    st, d = call(basic(who, p1), [["x:Account/query", {}, "q"]], "/jmap/", USING, "http://127.0.0.1:8080")
+    if st != 200: st, d = call(basic(who + "@chausima.com", p1), [["x:Account/query", {}, "q"]], "/jmap/", USING, "http://127.0.0.1:8080")
+    print("Check: " + (f"{who} signs in to the mail server as admin again. Done." if st == 200 else f"the mail server answered {st} - try Mail Admin with the new password, or tell Claude."))
+    sys.exit(0)
 
 # prove it: the account signs in and can read its mailboxes
 U = basic(who + "@chausima.com", p1); del p1, p2
