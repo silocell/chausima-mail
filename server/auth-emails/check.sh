@@ -24,6 +24,8 @@ select case when count(*)=0 then 'no account with that address'
 from auth.users where lower(email)=lower(:'who');
 SQL
 fi
+echo; echo "== how many accounts have saved a security phrase (number only)"
+docker exec -i supabase-db psql -U postgres -tA -c "select count(*) from auth.users where coalesce(raw_user_meta_data->>'chz_phrase','') <> ''" 2>/dev/null | sed 's/^/   /'
 echo; echo "== recent email errors from the sign-in service"
 docker logs supabase-auth --since 2h 2>&1 | grep -iE 'template|mail|smtp' | grep -iE 'error|fail|warn' | tail -5 | cut -c1-220 | sed -E 's/[A-Za-z0-9._%+-]+@/•••@/g; s/^/   /'
 echo; echo "done (nothing was changed)"
