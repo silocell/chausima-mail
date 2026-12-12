@@ -62,6 +62,10 @@ button{cursor:pointer}
 .door .btn.main{width:100%;padding:13px}
 .err{color:var(--red);font-weight:700;min-height:24px;margin:10px 0 0}
 .fine{color:var(--soft);font-size:14px;margin-top:22px}
+.acctbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:999px;background:var(--ink);color:var(--paper);font:inherit;font-weight:600;text-decoration:none;border:0;cursor:pointer}
+.acctbtn:hover{opacity:.86}.acctbtn svg{width:20px;height:20px;flex:none}
+.pwway{margin-top:16px}.pwway summary{cursor:pointer;color:var(--soft);font-size:14px;text-align:center;list-style:none;padding:6px}
+.pwway summary::-webkit-details-marker{display:none}.pwway[open] summary{margin-bottom:10px}
 .check{display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:15px;color:var(--soft);margin:2px 0 16px}
 
 /* ---------- app ---------- */
@@ -478,6 +482,9 @@ h1,h2,.brand span,#listTitle{font-family:Inter,-apple-system,BlinkMacSystemFont,
     </svg>
     <h1>Sign in to your mail</h1>
     <p class="lead">For people with a chausima.com address.</p>
+    <a class="acctbtn" id="acctBtn" hidden href="https://auth.chausima.com/?next=https%3A%2F%2Fmail.chausima.com%2F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Sign in with your Chausima Account</a>
+    <p class="err" id="acctErr" role="alert"></p>
+    <details class="pwway" id="pwWay" open><summary>Or use your mail password here</summary>
     <form id="signinForm" novalidate>
       <div class="field"><label for="em">Email address</label><input id="em" type="email" autocomplete="username" inputmode="email" placeholder="you@chausima.com" required></div>
       <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
@@ -485,6 +492,7 @@ h1,h2,.brand span,#listTitle{font-family:Inter,-apple-system,BlinkMacSystemFont,
       <button class="btn main" id="goBtn" type="submit">Sign in</button>
       <p class="err" id="signErr" role="alert"></p>
     </form>
+    </details>
     <p class="fine">Need an account? Ask the person who runs Chausima Mail to set one up for you.</p>
   </div>
 </main>
@@ -893,7 +901,7 @@ function showSignin(msg) {
   $("pmDate").textContent = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase();
   $("pmTime").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   setWaves(false);
-  setTimeout(() => $("em").focus(), 50);
+  setTimeout(() => ($("pwWay").open ? $("em") : $("acctBtn")).focus(), 50);
 }
 function setWaves(go) {
   document.querySelectorAll(".postmark .wave").forEach((w) => { const L = 280; w.style.strokeDasharray = L; w.style.strokeDashoffset = go ? 0 : L; });
@@ -919,7 +927,18 @@ $("signinForm").addEventListener("submit", async (e) => {
   $("goBtn").disabled = false; $("goBtn").textContent = "Sign in";
   try { await start(); } catch (err) { fail(err); }
 });
-function signOut(msg) {
+/* a key made by auth.chausima.com for this tab: delete it on the server when you sign out */
+function dropKey() {
+  const kid = S.kid || store.get("cm.k"); store.del("cm.k"); S.kid = "";
+  if (!kid || !S.auth) return;
+  try {
+    fetch(S.api || "/jmap/", { method: "POST", keepalive: true, cache: "no-store", credentials: "omit",
+      headers: { Authorization: S.auth, "content-type": "application/json" },
+      body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"], methodCalls: [["x:AppPassword/set", { destroy: [kid] }, "d"]] }) }).catch(() => {});
+  } catch {}
+}
+function signOut(msg, keepKey) {
+  if (!keepKey) dropKey(); else { store.del("cm.k"); S.kid = ""; }
   clearInterval(S.timer); store.del("cm.a"); Object.assign(S, { auth: "", boxes: [], box: null, ids: [], open: null, ident: null });
   $("msgs").innerHTML = ""; $("sheet").hidden = true; $("nothing").hidden = false;
   showSignin(msg);
@@ -1088,7 +1107,7 @@ async function refresh(say) {
 /* ---------- reading ---------- */
 async function openMsg(id) {
   S.open = id; S.cur = id; S.showImgs = false; drawList();
-  const res = await jmap([["Email/get", { accountId: S.acct, ids: [id], properties: [...LIST_PROPS, "cc", "replyTo", "messageId", "references", "sentAt", "htmlBody", "textBody", "attachments"], fetchHTMLBodyValues: true, fetchTextBodyValues: true, maxBodyValueBytes: 2000000 }, "g"]]);
+  const res = await jmap([["Email/get", { accountId: S.acct, ids: [id], properties: [...LIST_PROPS, "cc", "replyTo", "messageId", "references", "sentAt", "htmlBody", "textBody", "bodyValues", "attachments"], fetchHTMLBodyValues: true, fetchTextBodyValues: true, maxBodyValueBytes: 2000000 }, "g"]]);
   const m = (pick(res, "g").list || [])[0];
   if (!m) { toast("That message has gone. It may have been moved."); return; }
   listCache.set(id, { ...listCache.get(id), ...m });
@@ -1100,6 +1119,17 @@ async function openMsg(id) {
       if (S.box && S.box.unreadEmails) S.box.unreadEmails--; drawBoxes(); drawList();
     }).catch(() => {});
   }
+}
+function partName(a) {
+  if (a.name) return a.name;
+  const t = (a.type || "").toLowerCase();
+  if (t === "message/delivery-status" || t === "message/global-delivery-status") return "Delivery report";
+  if (t === "message/rfc822" || t === "message/global" || t === "text/rfc822-headers" || t === "message/global-headers") return "Original message";
+  if (t === "text/calendar") return "Invitation.ics";
+  if (t.startsWith("image/")) return "Picture";
+  if (t === "text/plain") return "Text";
+  if (t === "text/html") return "Web page";
+  return "Attachment";
 }
 function bodyOf(m, kind) {
   const parts = kind === "html" ? m.htmlBody : m.textBody;
@@ -1139,7 +1169,7 @@ function drawMsg(m) {
     <div id="confirmSlot"></div>
     ${remote ? `<div class="imgnote" id="imgNote"><span>Pictures from the internet are hidden, so senders can't tell you opened this.</span><button data-act="imgs">Show pictures</button></div>` : ""}
     <div class="body" id="msgBody"></div>
-    ${atts.length ? `<div class="atts">${atts.map((a, i) => `<button class="att" data-att="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg><span class="an">${esc(a.name || "attachment")}</span> <span class="as">${esc(size(a.size || 0))}</span></button>`).join("")}</div>` : ""}
+    ${atts.length ? `<div class="atts">${atts.map((a, i) => `<button class="att" data-att="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg><span class="an">${esc(partName(a))}</span> <span class="as">${esc(size(a.size || 0))}</span></button>`).join("")}</div>` : ""}
     <div class="replybar">
       ${isDraft ? `<button class="btn main" data-act="edit">Carry on writing</button>` : `<button class="btn pill" data-act="reply"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8L4 13l6 5"/><path d="M4 13h10a6 6 0 0 1 6 6"/></svg>Reply</button>
       ${(m.cc && m.cc.length) || (m.to && m.to.length > 1) ? `<button class="btn pill" data-act="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8l-5 5 5 5M7 8l-5 5 5 5"/><path d="M7 13h7a6 6 0 0 1 6 6"/></svg>Reply to all</button>` : ""}
@@ -1174,11 +1204,11 @@ function drawBody(html, text) {
 }
 async function download(a) {
   const url = S.dl.replace("{accountId}", encodeURIComponent(S.acct)).replace("{blobId}", encodeURIComponent(a.blobId))
-    .replace("{name}", encodeURIComponent(a.name || "attachment")).replace("{type}", encodeURIComponent(a.type || "application/octet-stream"));
-  toast("Downloading " + (a.name || "attachment") + "…");
+    .replace("{name}", encodeURIComponent(partName(a))).replace("{type}", encodeURIComponent(a.type || "application/octet-stream"));
+  toast("Downloading " + partName(a) + "…");
   const r = await req(same(url));
   const blob = await r.blob(), link = document.createElement("a");
-  link.href = URL.createObjectURL(blob); link.download = a.name || "attachment"; document.body.appendChild(link); link.click();
+  link.href = URL.createObjectURL(blob); link.download = partName(a); document.body.appendChild(link); link.click();
   setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 1500);
 }
 async function move(m, toRole) {
@@ -1780,6 +1810,20 @@ async function start() {
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 (async () => {
+  /* back from auth.chausima.com with a key for this tab: #ck=base64(address:key)&kid=… — take it out of the address bar at once */
+  if (/[#&]ck=/.test(location.hash)) {
+    const h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", location.pathname + location.search);
+    let email = "", key = "";
+    try { const t = decodeURIComponent(escape(atob(h.get("ck") || ""))); const i = t.indexOf(":"); email = t.slice(0, i).toLowerCase(); key = t.slice(i + 1); } catch {}
+    if (email && key) {
+      try { await connect(email, key); }
+      catch (err) { S.auth = ""; showSignin(); $("acctErr").textContent = err.message === "AUTH" ? "The key from your Chausima Account didn't work. Try again, or use your mail password below." : err.message; return; }
+      S.kid = h.get("kid") || ""; store.set("cm.a", S.auth + "\n" + email); if (S.kid) store.set("cm.k", S.kid);
+      try { await start(); } catch (err) { fail(err); }
+      return;
+    }
+  }
   const saved = store.get("cm.a");
   if (saved) {
     const [auth, email] = saved.split("\n"); S.auth = auth;

@@ -232,7 +232,7 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   var sso = q.get("sso");
-  var NAMES = { "civilinitiatives.org": "the Homework Launchpad", "ai.civilinitiatives.org": "Launchpad AI", "learn.civilinitiatives.org": "HWL Learning",
+  var NAMES = { "mail.chausima.com": "Chausima Mail", "civilinitiatives.org": "the Homework Launchpad", "ai.civilinitiatives.org": "Launchpad AI", "learn.civilinitiatives.org": "HWL Learning",
     "shop.civilinitiatives.org": "the Launchpad Shop", "design.civilinitiatives.org": "Launchpad Design", "send.civilinitiatives.org": "Launchpad Send",
     "whiteboard.civilinitiatives.org": "Launchpad Board", "design.chausima.com": "Chausima Design", "chausima.com": "Chausima", "auth.chausima.com": "HWL Systems API keys" };
 
@@ -254,6 +254,15 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   /* the left side takes the look of the app you're going to */
   var lead = sso || /chausima\.com$/.test(host) && host !== "auth.chausima.com" ? "chausima" : /civilinitiatives\.org$/.test(host) || !q.get("next") ? "launchpad" : "hwl";
   document.body.dataset.lead = lead;
+  /* Chausima Mail: sign in here with the mail password; Mail gets a key made just for it (an app password),
+     never the password itself. Microsoft, Google and phone sign-in don't apply to mail accounts. */
+  var toMail = !!next && /^https:\/\/mail\.chausima\.com\//.test(next);
+  if (toMail) {
+    document.body.classList.add("tomail");
+    ["ms", "gg", "toCode"].forEach(function (id) { var e = document.getElementById(id); if (e) e.hidden = true; });
+    var orl = document.querySelector("#sChoose .or"); if (orl) orl.hidden = true;
+    var ul = document.getElementById("userLabel"); if (ul) ul.textContent = "Your chausima.com address";
+  }
   var LEADC = { launchpad: "#3554D1", chausima: "#E0432E", hwl: "#111113" };
   document.querySelector('meta[name="theme-color"]').content = LEADC[lead];
   /* the sign-in service has its own mark (one account, three families); the page colour still follows the app */
@@ -422,6 +431,51 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
   $("ms").addEventListener("click", function () { oauth("azure"); });
   $("gg").addEventListener("click", function () { oauth("google"); });
 
+  /* Chausima Mail: make a key for this device and go back to Mail with it */
+  function mailKey(u, p) {
+    if (u.indexOf("@") < 0) u += "@chausima.com";
+    var basic = "Basic " + btoa(unescape(encodeURIComponent(u + ":" + p)));
+    var LABEL = "Chausima Mail web";
+    function call(calls) {
+      return fetch("/mail-api/", { method: "POST", credentials: "omit", cache: "no-store",
+        headers: { Authorization: basic, "content-type": "application/json" },
+        body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"], methodCalls: calls }) })
+      .then(function (r) {
+        if (r.status === 401) throw new Error("AUTH");
+        if (!r.ok) throw new Error("The mail server didn't answer (" + r.status + ").");
+        return r.json();
+      });
+    }
+    function res(d, tag) { var m = (d.methodResponses || []).filter(function (x) { return x[2] === tag; })[0]; return m || ["", {}]; }
+    var dev = /iPad/.test(navigator.userAgent) ? "iPad" : /iPhone/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android"
+      : /Windows/.test(navigator.userAgent) ? "Windows" : /Mac/.test(navigator.userAgent) ? "Mac" : /Linux|CrOS/.test(navigator.userAgent) ? "Linux" : "browser";
+    var when = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return call([["x:AppPassword/get", { ids: null, properties: ["description", "createdAt"] }, "g"]]).then(function (d) {
+      /* tidy up: keep only the newest two Mail keys, so there's room for this one */
+      var g = res(d, "g"), list = g[0] === "error" ? [] : (g[1].list || []);
+      var old = list.filter(function (x) { return (x.description || "").indexOf(LABEL) === 0; })
+        .sort(function (a, b) { return (a.createdAt || "") < (b.createdAt || "") ? 1 : -1; }).slice(1).map(function (x) { return x.id; });
+      var calls = old.length ? [["x:AppPassword/set", { destroy: old }, "d"]] : [];
+      calls.push(["x:AppPassword/set", { create: { k: { description: LABEL + " · " + dev + " · " + when, permissions: { "@type": "Inherit" } } } }, "s"]);
+      return call(calls);
+    }).then(function (d) {
+      var s = res(d, "s");
+      if (s[0] === "error") throw new Error("NOKEY:" + (s[1].type || ""));
+      var c = (s[1].created || {}).k, nc = (s[1].notCreated || {}).k;
+      if (!c) throw new Error("NOKEY:" + ((nc && (nc.description || nc.type)) || ""));
+      if (c.secret) return { id: c.id, secret: c.secret };
+      return call([["x:AppPassword/get", { ids: [c.id], properties: ["secret"] }, "g"]]).then(function (d2) {
+        var it = ((res(d2, "g")[1].list) || [])[0];
+        if (!it || !it.secret || /^\*+$/.test(it.secret)) throw new Error("NOKEY:no secret");
+        return { id: c.id, secret: it.secret };
+      });
+    }).then(function (k) {
+      var h = new URLSearchParams({ ck: btoa(unescape(encodeURIComponent(u + ":" + k.secret))), kid: k.id, who: u });
+      busy("Opening Chausima Mail…");
+      location.replace(next + "#" + h.toString());
+    });
+  }
+
   /* email / username and password */
   $("sPass").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -429,6 +483,16 @@ main{min-height:100%;min-height:100dvh;display:grid;place-items:center;padding:2
     if (!p) return ($("err").textContent = "Type your password.");
     $("go").disabled = true; $("err").textContent = "";
     function done() { $("go").disabled = false; }
+    if (toMail) {
+      mailKey(u, p).then(function () { $("pass").value = ""; remember(u); }, function (er) {
+        done();
+        var m = String(er && er.message || "");
+        if (m === "AUTH") return fail("That address and password don't match.");
+        if (m.indexOf("NOKEY") === 0) return fail("The mail server wouldn't make a key for Mail (" + m.slice(6) + "). Use \u201cSign in with your mail password\u201d on the Mail page instead.");
+        fail(m || "Can't reach the mail server. Check your connection.");
+      });
+      return;
+    }
     if (kind === "chausima" && sso) {
       idCall("/login", { username: u, password: p }).then(function (j) {
         done();
