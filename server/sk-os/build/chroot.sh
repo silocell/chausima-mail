@@ -170,6 +170,13 @@ mkdir -p /etc/skel/Desktop
 [ -x /usr/bin/calamares ] && cp /usr/share/applications/sk-os-install.desktop /etc/skel/Desktop/ && chmod +x /etc/skel/Desktop/sk-os-install.desktop || true
 update-desktop-database /usr/share/applications 2>/dev/null || true
 systemctl enable power-profiles-daemon irqbalance 2>/dev/null || true
+# the login screen is LightDM, for certain (no guessing between display managers)
+echo /usr/sbin/lightdm > /etc/X11/default-display-manager
+ln -sf /lib/systemd/system/lightdm.service /etc/systemd/system/display-manager.service
+systemctl set-default graphical.target
+# Docker and the virtual-machine service start when first used, not on every start (faster, and they can't hold it up)
+systemctl disable docker.service containerd.service libvirtd.service 2>/dev/null || true
+systemctl enable docker.socket libvirtd.socket 2>/dev/null || true
 update-initramfs -u -k all
 
 say "tidy up"
