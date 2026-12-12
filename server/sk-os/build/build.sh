@@ -50,6 +50,12 @@ cp "$HERE/build/chroot.sh" "$CH/tmp/chroot.sh"
 SKOS_VERSION="$VERSION" SKOS_MIRROR="$MIRROR" chroot "$CH" /bin/bash /tmp/chroot.sh
 rm -f "$CH/tmp/chroot.sh"
 cleanup
+# Secure Boot: Ubuntu's Microsoft-signed shim, its signed GRUB and MokManager, kept for the ISO step
+mkdir -p "$WORK/efi"
+for f in shimx64.efi.signed.latest shimx64.efi.signed shimx64.efi.signed.previous; do [ -f "$CH/usr/lib/shim/$f" ] && { cp "$CH/usr/lib/shim/$f" "$WORK/efi/bootx64.efi"; break; }; done
+cp "$CH/usr/lib/shim/mmx64.efi" "$WORK/efi/mmx64.efi" 2>/dev/null || true
+cp "$CH/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed" "$WORK/efi/grubx64.efi" 2>/dev/null || true
+ls "$WORK/efi"
 
 say "kernel and the squashed system"
 KV=$(ls "$CH"/boot/vmlinuz-* | sed 's#.*/vmlinuz-##' | sort -V | tail -1)   # the newest kernel (the HWE one, if installed)
@@ -71,7 +77,7 @@ touch "$IMG/sk-os"
 mkdir -p "$IMG/.disk"; echo "Spire OS $VERSION amd64 ($(date -u +%Y%m%d))" > "$IMG/.disk/info"
 cat > "$IMG/boot/grub/grub.cfg" <<EOF
 search --set=root --file /sk-os
-insmod all_video
+if [ "\$grub_platform" = "pc" ]; then insmod all_video; fi
 set default="0"
 set timeout=8
 set color_normal=white/black
@@ -92,7 +98,41 @@ EOF
 
 say "ISO"
 ISO="$OUT/spire-os-$VERSION-amd64.iso"
-grub-mkrescue -o "$ISO" "$IMG" -- -volid "SPIRE_OS" >/dev/null 2>&1
+E="$WORK/efi"
+if [ -s "$E/bootx64.efi" ] && [ -s "$E/grubx64.efi" ]; then
+  # Works with Secure Boot on, like Ubuntu's own ISO: firmware -> shim (signed by Microsoft) -> GRUB (signed by
+  # Canonical) -> Ubuntu's signed kernel. The signed GRUB reads /EFI/ubuntu/grub.cfg from the boot partition.
+  echo "boot: UEFI with Secure Boot (signed shim + GRUB) and BIOS"
+  B="$WORK/boot"; rm -rf "$B"; mkdir -p "$B"
+  cp "$IMG/boot/grub/grub.cfg" "$B/grub.cfg"
+  dd if=/dev/zero of="$B/efiboot.img" bs=1M count=10 status=none
+  mkfs.vfat -F 16 -n SPIRE_EFI "$B/efiboot.img" >/dev/null
+  LC_CTYPE=C mmd -i "$B/efiboot.img" ::/EFI ::/EFI/boot ::/EFI/ubuntu
+  LC_CTYPE=C mcopy -i "$B/efiboot.img" "$E/bootx64.efi" ::/EFI/boot/bootx64.efi
+  LC_CTYPE=C mcopy -i "$B/efiboot.img" "$E/grubx64.efi" ::/EFI/boot/grubx64.efi
+  [ -s "$E/mmx64.efi" ] && LC_CTYPE=C mcopy -i "$B/efiboot.img" "$E/mmx64.efi" ::/EFI/boot/mmx64.efi
+  LC_CTYPE=C mcopy -i "$B/efiboot.img" "$B/grub.cfg" ::/EFI/ubuntu/grub.cfg
+  LC_CTYPE=C mcopy -i "$B/efiboot.img" "$B/grub.cfg" ::/EFI/boot/grub.cfg
+  # the same files on the disc itself too (some firmware boots from there)
+  mkdir -p "$IMG/EFI/boot" "$IMG/EFI/ubuntu"
+  cp "$E/bootx64.efi" "$E/grubx64.efi" "$IMG/EFI/boot/"; [ -s "$E/mmx64.efi" ] && cp "$E/mmx64.efi" "$IMG/EFI/boot/"
+  cp "$B/grub.cfg" "$IMG/EFI/ubuntu/grub.cfg"
+  # older PCs (BIOS): a small GRUB that reads the same menu
+  grub-mkstandalone --format=i386-pc --output="$B/core.img" \
+    --install-modules="linux16 linux normal iso9660 biosdisk memdisk search tar ls all_video gfxterm echo test" \
+    --modules="linux16 linux normal iso9660 biosdisk search" --locales="" --fonts="" "boot/grub/grub.cfg=$B/grub.cfg"
+  cat /usr/lib/grub/i386-pc/cdboot.img "$B/core.img" > "$B/bios.img"
+  xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -volid "SPIRE_OS" -output "$ISO" \
+    -eltorito-boot boot/grub/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --eltorito-catalog boot/grub/boot.cat \
+    --grub2-boot-info --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img \
+    -eltorito-alt-boot -e EFI/efiboot.img -no-emul-boot \
+    -append_partition 2 0xef "$B/efiboot.img" \
+    -m "$B/efiboot.img" -m "$B/bios.img" \
+    -graft-points "/EFI/efiboot.img=$B/efiboot.img" "/boot/grub/bios.img=$B/bios.img" "$IMG" >/dev/null 2>&1
+else
+  echo "boot: signed files missing - this ISO needs Secure Boot turned OFF"
+  grub-mkrescue -o "$ISO" "$IMG" -- -volid "SPIRE_OS" >/dev/null 2>&1
+fi
 ( cd "$OUT" && sha256sum "$(basename "$ISO")" > "$(basename "$ISO").sha256" )
 ls -lh "$OUT"
 echo "done: $ISO"
