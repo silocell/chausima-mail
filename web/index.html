@@ -856,7 +856,16 @@ const same = (u) => { try { const x = new URL(u, location.href); return x.pathna
 async function jmap(calls) {
   const r = await req(S.api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ using: USING, methodCalls: calls }) });
   const d = await r.json();
-  for (const [name, res] of d.methodResponses) if (name === "error") throw new MailError(res.description || `The mail server couldn't do that (${res.type}).`);
+  for (const [name, res] of d.methodResponses) if (name === "error") {
+    /* the extra header (List-Unsubscribe, Authentication-Results) isn't taken by this server: drop extras, ask again */
+    if (/invalidArguments|property/i.test((res.type || "") + " " + (res.description || "")) && LIST_PROPS.some((x) => x.startsWith("header:"))
+        && JSON.stringify(calls).includes("header:")) {
+      LIST_PROPS = LIST_PROPS.filter((x) => !x.startsWith("header:"));
+      const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (Array.isArray(v) ? v.filter((x) => !(typeof x === "string" && x.startsWith("header:"))) : v)));
+      return jmap(strip(calls));
+    }
+    throw new MailError(res.description || `The mail server couldn't do that (${res.type}).`);
+  }
   return d.methodResponses;
 }
 const pick = (res, tag) => (res.find((x) => x[2] === tag) || [])[1] || {};
@@ -897,15 +906,18 @@ $("signinForm").addEventListener("submit", async (e) => {
   $("goBtn").disabled = true; $("goBtn").textContent = "Signing in…"; $("signErr").textContent = "";
   try {
     await connect(email, pw);
-    if ($("stay").checked) store.set("cm.a", S.auth + "\n" + email); else store.del("cm.a");
-    $("pw").value = "";
-    setWaves(true);
-    await new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650));
-    await start();
   } catch (err) {
     $("signErr").textContent = err.message === "AUTH" ? "That email or password didn't work." : err.message;
-    S.auth = "";
-  } finally { $("goBtn").disabled = false; $("goBtn").textContent = "Sign in"; }
+    S.auth = ""; $("goBtn").disabled = false; $("goBtn").textContent = "Sign in";
+    return;
+  }
+  /* the password worked: from here on, a problem is shown, but you stay signed in */
+  if ($("stay").checked) store.set("cm.a", S.auth + "\n" + email); else store.del("cm.a");
+  $("pw").value = "";
+  setWaves(true);
+  await new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650));
+  $("goBtn").disabled = false; $("goBtn").textContent = "Sign in";
+  try { await start(); } catch (err) { fail(err); }
 });
 function signOut(msg) {
   clearInterval(S.timer); store.del("cm.a"); Object.assign(S, { auth: "", boxes: [], box: null, ids: [], open: null, ident: null });
@@ -966,7 +978,7 @@ document.addEventListener("click", (e) => {
 $("meBtn").onclick = () => { const h = !$("mePop").hidden; $("mePop").hidden = h; $("meBtn").setAttribute("aria-expanded", String(!h)); };
 
 /* ---------- message list ---------- */
-const LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment", "header:List-Unsubscribe:asText", "header:Authentication-Results:asText:all"];
+let LIST_PROPS = ["threadId", "mailboxIds", "keywords", "from", "to", "subject", "receivedAt", "preview", "hasAttachment", "header:List-Unsubscribe:asText", "header:Authentication-Results:asText:all"];
 let listCache = new Map();
 async function loadList(more) {
   if (!S.box) return;
@@ -1761,7 +1773,9 @@ async function start() {
   themeLabel();
   await loadBoxes();
   S.box = role("inbox") || S.boxes[0];
-  drawBoxes(); await wakeSnoozed(); await loadList();
+  drawBoxes();
+  try { await wakeSnoozed(); } catch (e) { if (e && e.message === "AUTH") throw e; console.warn("reminders:", e); }   // an extra: never stops Mail
+  await loadList();
   clearInterval(S.timer); S.timer = setInterval(() => { if (!document.hidden && !$("write").open) refresh(false); }, 60000);
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -1773,8 +1787,9 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
       const r = await req("/jmap/session"); const s = await r.json();
       if (!s.username) throw new MailError("AUTH");
       S.email = s.username || email; S.api = same(s.apiUrl); S.dl = s.downloadUrl; S.up = s.uploadUrl; S.acct = s.primaryAccounts["urn:ietf:params:jmap:mail"];
-      return await start();
-    } catch { store.del("cm.a"); S.auth = ""; }
+    } catch { store.del("cm.a"); S.auth = ""; showSignin(); return; }
+    try { await start(); } catch (err) { fail(err); }
+    return;
   }
   showSignin();
 })();
