@@ -871,6 +871,9 @@ async function connect(email, password) {
   S.dl = s.downloadUrl; S.up = s.uploadUrl;
   S.acct = s.primaryAccounts["urn:ietf:params:jmap:mail"];
   if (!S.acct) throw new MailError("This account doesn't have a mailbox yet.");
+  /* the session page can answer even when the password is wrong, so check it for real with one small request */
+  const acct = S.acct; S.acct = "";   // (no retry here: a wrong password should say so straight away)
+  try { await jmap([["Mailbox/get", { accountId: acct, ids: [] }, "c"]]); } finally { S.acct = acct; }
 }
 
 /* ---------- sign in / out ---------- */
