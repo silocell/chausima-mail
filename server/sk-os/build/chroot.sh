@@ -47,6 +47,8 @@ req xorg xserver-xorg-video-all xserver-xorg-input-all libgl1-mesa-dri mesa-vulk
   network-manager-gnome blueman pipewire pipewire-pulse wireplumber pavucontrol \
   fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fonts-liberation2 \
   xdg-user-dirs xdg-utils zenity policykit-1 gvfs-backends udisks2 cups system-config-printer
+opt xdg-desktop-portal-gtk gnome-keyring libpam-gnome-keyring ntfs-3g exfatprogs alsa-utils pipewire-alsa \
+  cinnamon-screensaver gnome-terminal-data
 opt arc-theme papirus-icon-theme dmz-cursor-theme xed gparted synaptic gnome-screenshot neofetch fastfetch timeshift \
   libreoffice-writer libreoffice-calc libreoffice-gtk3 vlc gimp
 
@@ -132,7 +134,7 @@ PRETTY_NAME="Spire OS $VERSION"
 NAME="Spire OS"
 VERSION_ID="$VER_ID"
 VERSION="$VERSION (Summit)"
-VERSION_CODENAME=summit
+VERSION_CODENAME=noble
 ID=spire
 ID_LIKE="ubuntu debian"
 HOME_URL="https://github.com/silocell/sk-os"
@@ -143,7 +145,8 @@ UBUNTU_CODENAME=noble
 EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 dpkg-divert --local --rename --add /etc/lsb-release >/dev/null
-printf 'DISTRIB_ID=Spire\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Spire OS %s"\n' "$VER_ID" "$VERSION" > /etc/lsb-release
+# DISTRIB_ID stays Ubuntu: add-apt-repository, Software & Updates and many app installers stop working otherwise
+printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Spire OS %s"\n' "24.04" "$VERSION" > /etc/lsb-release
 printf 'Spire OS %s \\n \\l\n\n' "$VERSION" > /etc/issue
 printf 'Spire OS %s\n' "$VERSION" > /etc/issue.net
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Spire OS"/' /etc/default/grub 2>/dev/null || echo 'GRUB_DISTRIBUTOR="Spire OS"' >> /etc/default/grub
@@ -164,7 +167,7 @@ glib-compile-schemas /usr/share/glib-2.0/schemas
 chmod +x /usr/bin/sk-os-* 2>/dev/null || true
 # the live session's user and computer name
 sed -i 's/^export USERNAME=.*/export USERNAME="skcode"/; s/^export USERFULLNAME=.*/export USERFULLNAME="Spire OS live"/; s/^export HOST=.*/export HOST="spire"/; s/^export BUILD_SYSTEM=.*/export BUILD_SYSTEM="Ubuntu"/' /etc/casper.conf
-grep -q FLAVOUR /etc/casper.conf || echo 'export FLAVOUR="Spire OS"' >> /etc/casper.conf
+grep -q FLAVOUR /etc/casper.conf || echo 'export FLAVOUR="Spire"' >> /etc/casper.conf   # one word: the live system's scripts use it unquoted
 # the live user gets the "Install Spire OS" icon on the desktop
 mkdir -p /etc/skel/Desktop
 [ -x /usr/bin/calamares ] && cp /usr/share/applications/sk-os-install.desktop /etc/skel/Desktop/ && chmod +x /etc/skel/Desktop/sk-os-install.desktop || true
@@ -177,6 +180,12 @@ systemctl set-default graphical.target
 # Docker and the virtual-machine service start when first used, not on every start (faster, and they can't hold it up)
 systemctl disable docker.service containerd.service libvirtd.service 2>/dev/null || true
 systemctl enable docker.socket libvirtd.socket 2>/dev/null || true
+if dpkg -s linux-generic-hwe-24.04 >/dev/null 2>&1; then
+  apt-mark auto linux-generic linux-image-generic linux-headers-generic >/dev/null 2>&1 || true
+  $APT purge linux-generic linux-image-generic linux-headers-generic >/dev/null 2>&1 || true
+  $APT autoremove --purge >/dev/null 2>&1 || true
+  echo "  kernels kept: $(ls /boot/vmlinuz-* | xargs -n1 basename | tr '\n' ' ')"
+fi
 update-initramfs -u -k all
 
 say "tidy up"
