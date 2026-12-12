@@ -2,9 +2,24 @@
 """Set a Chausima Mail account's password from the server (for when Mail Admin's form doesn't keep it).
 Asks for the mail admin's sign-in and the new password in hidden prompts. Nothing is printed, saved or logged.
 Uses Stalwart's own management API (x:Account), so the server hashes and stores the password itself.
+  Add --show to see what you type (each line wipes itself after Enter).
   Run (needs a keyboard, so ssh -t):  sudo python3 set-password.py            (asks which account; default auth)
 """
 import base64, getpass, json, sys, urllib.request, urllib.error
+
+SHOW = "--show" in sys.argv
+def secret(prompt):
+    """Hidden prompt, or with --show: you see what you type, then the line wipes itself from the screen.
+    A pasted extra space at either end is spotted and you're asked about it."""
+    if SHOW:
+        v = input(prompt.replace("(hidden)", "(shown, wipes after Enter)"))
+        sys.stdout.write("\033[1A\033[2K\r" + prompt.split("(")[0].rstrip() + ": ••••••••  (wiped)\n"); sys.stdout.flush()
+    else:
+        v = getpass.getpass(prompt)
+    if v != v.strip():
+        if (input("That has a space at the start or end (often from pasting). Remove it? [Y/n]: ").strip().lower() or "y") == "y":
+            v = v.strip()
+    return v
 
 BASE = "http://127.0.0.1:8080"
 USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
@@ -42,7 +57,7 @@ def first(res, tag):
 if not sys.stdin.isatty(): sys.exit("No keyboard here - run it with  ssh -t  so the hidden prompts work. Nothing changed.")
 who = (input("Account to set the password for [auth]: ").strip() or "auth").split("@")[0].lower()
 admin = input("Mail admin username [admin]: ").strip() or "admin"
-apw = getpass.getpass("Mail admin password (hidden): ")
+apw = secret("Mail admin password (hidden): ")
 A = basic(admin, apw); del apw
 
 # find the account
@@ -58,7 +73,7 @@ if isinstance(creds, list): creds = {str(i): c for i, c in enumerate(creds)}
 key = next((k for k, c in creds.items() if (c or {}).get("@type") == "Password"), None)
 print(f"Found '{who}'. Password saved on it now: {'yes' if key else 'NO'}  (other sign-in items: {sum(1 for k in creds if k != key)})")
 
-p1 = getpass.getpass(f"New password for {who}@ (hidden): "); p2 = getpass.getpass("Type it again (hidden): ")
+p1 = secret(f"New password for {who}@ (hidden): "); p2 = secret("Type it again (hidden): ")
 if p1 != p2: sys.exit("They don't match. Nothing changed.")
 if len(p1) < 10: sys.exit("Use at least 10 characters. Nothing changed.")
 if key is None: key = str(max([int(k) for k in creds if str(k).isdigit()] + [-1]) + 1)
