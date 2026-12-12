@@ -3,7 +3,7 @@
 Runs other operating systems (Windows 11, Windows 10, Linux, ...) in a window, using QEMU with KVM (the fast,
 built-in virtualisation of Linux). Each machine lives in ~/SK Machines/<name>/ (machine.json, disk.qcow2, and for
 Windows 11 its own UEFI variables and TPM). Snapshots are kept inside the disk file.
-(c) 2026 Chausima Systems. All rights reserved."""
+Copyright (C) 2026 Chausima Systems. Free and open source: GNU GPL v3 or later (see apps/sk-machines/LICENSE)."""
 import json, os, re, shutil, signal, socket, subprocess, threading, time
 import gi
 gi.require_version("Gtk", "3.0")

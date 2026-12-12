@@ -1,0 +1,91 @@
+# SK Machines: builds the Windows, Mac and Linux apps and puts them on a GitHub release (free and open source, GPL-3).
+name: SK Machines
+on:
+  push:
+    branches: [main]
+    paths: ["apps/sk-machines/**", ".github/workflows/sk-machines.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-latest
+            name: Mac
+          - os: ubuntu-22.04
+            name: Linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/sk-machines
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          python -m pip install --upgrade pip pyinstaller pillow
+          python -c "import tkinter; print('Tk', tkinter.TkVersion)"
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq qemu-utils; fi
+      - name: Self-test
+        run: python sk_machines.py --selftest
+      - name: Icons
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          im = Image.open("icon.png").convert("RGBA")
+          im.save("icon.ico", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          try:
+              im.save("icon.icns")
+          except Exception as e:
+              print("no icns:", e)
+          PY
+      - name: Build
+        run: |
+          V=$(python sk_machines.py --version | awk '{print $NF}')
+          echo "V=$V" >> "$GITHUB_ENV"
+          mkdir -p out
+          if [ "$RUNNER_OS" = Windows ]; then
+            pyinstaller --noconfirm --onefile --windowed --name "SK Machines" --icon icon.ico --add-data "icon.png;." sk_machines.py
+            cp LICENSE "dist/LICENSE.txt"
+            (cd dist && 7z a -tzip "../out/SK-Machines-$V-Windows.zip" "SK Machines.exe" LICENSE.txt >/dev/null)
+          elif [ "$RUNNER_OS" = macOS ]; then
+            pyinstaller --noconfirm --windowed --name "SK Machines" --icon icon.icns --osx-bundle-identifier com.chausima.skmachines --add-data "icon.png:." sk_machines.py
+            cp LICENSE dist/
+            (cd dist && ditto -c -k --keepParent "SK Machines.app" "../out/SK-Machines-$V-Mac.zip")
+          else
+            pyinstaller --noconfirm --onefile --windowed --name sk-machines --add-data "icon.png:." sk_machines.py
+            cp LICENSE icon.png dist/
+            (cd dist && tar czf "../out/SK-Machines-$V-Linux-x86_64.tar.gz" sk-machines LICENSE icon.png)
+          fi
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sk-machines-${{ matrix.name }}
+          path: apps/sk-machines/out/*
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -m1 '^VERSION = ' apps/sk-machines/sk_machines.py | cut -d'"' -f2)
+          T="sk-machines-v$V"
+          ls -la files
+          ( cd files && sha256sum * > SHA256SUMS.txt )
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --title "SK Machines $V" --notes-file apps/sk-machines/RELEASE.md
+          gh release upload "$T" files/* --clobber
