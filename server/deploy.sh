@@ -9,6 +9,7 @@ sudo cp "$HERE"/web/{index.html,manifest.webmanifest,sw.js,icon-192.png,icon-512
 sudo chmod a+r $D/*; sudo chcon -R -t httpd_sys_content_t $D 2>/dev/null || true
 sudo cp $CF $CF.before-deploy
 sudo python3 "$HERE/server/caddy_add_files.py" $CF
+sudo python3 "$HERE/server/caddy_no_prompt.py" $CF
 if sudo caddy validate --config $CF --adapter caddyfile >/dev/null 2>&1 && sudo systemctl reload caddy; then echo "Caddy reloaded"
 else sudo cp $CF.before-deploy $CF; sudo systemctl reload caddy; echo "Caddy: didn't validate - put back"; fi
 for u in / /manifest.webmanifest /sw.js /icon-192.png /logo /admin/favicon.ico; do echo "$u -> $(curl -s -o /dev/null -w '%{http_code} %{content_type}' https://mail.chausima.com$u)"; done
