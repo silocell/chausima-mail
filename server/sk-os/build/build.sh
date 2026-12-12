@@ -77,15 +77,15 @@ set timeout=8
 set color_normal=white/black
 set menu_color_highlight=black/light-cyan
 menuentry "Try or install Spire OS $VERSION" {
-   linux /casper/vmlinuz boot=casper quiet splash ---
+   linux /casper/vmlinuz boot=casper quiet splash loglevel=3 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=3 udev.log_level=3 vt.global_cursor_default=0 ---
    initrd /casper/initrd
 }
 menuentry "Spire OS (safe graphics)" {
-   linux /casper/vmlinuz boot=casper nomodeset quiet splash ---
+   linux /casper/vmlinuz boot=casper nomodeset quiet splash loglevel=3 systemd.show_status=false rd.systemd.show_status=false rd.udev.log_level=3 udev.log_level=3 vt.global_cursor_default=0 ---
    initrd /casper/initrd
 }
-menuentry "Spire OS (text messages while starting)" {
-   linux /casper/vmlinuz boot=casper ---
+menuentry "Spire OS (show what is starting - for fixing problems)" {
+   linux /casper/vmlinuz boot=casper systemd.show_status=true ---
    initrd /casper/initrd
 }
 EOF

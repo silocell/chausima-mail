@@ -152,6 +152,9 @@ cp /usr/share/sk-os/splash.png /usr/share/plymouth/themes/spinner/watermark.png
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 200 >/dev/null
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth >/dev/null
 
+say "running inside VMware, VirtualBox-like VMs or QEMU: screen size, copy-paste, mouse (each only starts in its own VM)"
+opt open-vm-tools open-vm-tools-desktop spice-vdagent qemu-guest-agent
+
 say "Windows and Mac commands in the terminal (sk-commands)"
 opt xclip tree traceroute espeak-ng
 grep -q sk-os/commands.sh /etc/bash.bashrc || printf '\n# Spire OS: Windows and Mac commands (type sk-commands)\n[ -r /usr/share/sk-os/commands.sh ] && . /usr/share/sk-os/commands.sh\n' >> /etc/bash.bashrc
