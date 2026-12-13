@@ -19,7 +19,7 @@ FLAG = os.environ.get("HWL_LOCK_FLAG", "/etc/hwl-lock/on")
 SECRET_DIR = os.environ.get("HWL_LOCK_SECRETS", "/etc/hwl-lock-secret")
 SCREEN_JS = os.environ.get("HWL_LOCK_JS", "/usr/local/lib/hwl-lock/lock-screen.js")
 HOUR = 3600
-ORIGIN = re.compile(r"^https://([a-z0-9-]+\.)*(chausima\.com|civilinitiatives\.org)$")
+ORIGIN = re.compile(r"^https://([a-z0-9-]+\.)*(chausima\.com|civilinitiatives\.org)$|^https://hehs-live\.duckdns\.org$")
 GLOCK = threading.Lock()
 fails, banned, closed_until = {}, {}, [0.0]
 
@@ -71,6 +71,18 @@ def page():
     return ("<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             "<meta name=robots content=noindex><title>Critical security error</title><style>html,body{margin:0;background:#0a0a0c}</style></head><body>"
             "<script>" + js + "\nHwlLock.show();</script></body></html>").encode()
+
+
+ALLOW = {}   # ip -> (lockdown epoch, expiry): sites on another domain (the duckdns API host) can't see the cookie, so the unlocker's address is let through too
+
+
+def ipkey(ip):
+    return ip.rsplit(":", 4)[0] if ":" in ip else ip      # an IPv6 /64 is one home
+
+
+def ip_ok(ip, ep):
+    a = ALLOW.get(ipkey(ip))
+    return bool(a and a[0] == ep and a[1] > time.time())
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -126,7 +138,7 @@ class H(http.server.BaseHTTPRequestHandler):
             left = token_left(self.headers.get("X-Hwl-Token", ""), ep) if ep else 0
             return self.j(200, {"locked": bool(ep), "since": ep, "unlocked": left > 0, "left": left})
         if p.endswith("/check"):                                   # Caddy's forward_auth: 2xx = let the request through
-            if not ep or token_left(self.cookie_tok(), ep) > 0:
+            if not ep or token_left(self.cookie_tok(), ep) > 0 or ip_ok(self.ip(), ep):
                 return self.out(204)
             acc = self.headers.get("Accept", "")
             if "text/html" in acc and self.headers.get("X-Forwarded-Method", "GET") in ("GET", "HEAD"):
@@ -147,6 +159,7 @@ class H(http.server.BaseHTTPRequestHandler):
         pw = a[7:] if a.startswith("Bearer ") else ""
         if pw and len(pw) < 300 and pass_ok(pw):
             tok, exp = make_token(ep)
+            ALLOW[ipkey(self.ip())] = (ep, time.time() + HOUR)
             with GLOCK: fails.pop(ip, None)
             return self.j(200, {"token": tok, "max": HOUR})
         with GLOCK:

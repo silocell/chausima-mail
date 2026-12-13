@@ -149,7 +149,7 @@
    lockdown passphrase and Enter. That keeps a cookie for one hour, so you can debug. Free and open source (GPL-3.0-or-later). */
 var HwlLock = (function () {
   "use strict";
-  var API = "https://auth.chausima.com/hwl-lock", CK = "hwl_unlock", ROOTS = ["chausima.com", "civilinitiatives.org"];
+  var API = /(^|\.)duckdns\.org$/.test(location.hostname) ? location.origin + "/hwl-lock" : "https://auth.chausima.com/hwl-lock", CK = "hwl_unlock", ROOTS = ["chausima.com", "civilinitiatives.org"];
   function root() { var h = location.hostname; for (var i = 0; i < ROOTS.length; i++) if (h === ROOTS[i] || h.slice(-ROOTS[i].length - 1) === "." + ROOTS[i]) return ROOTS[i]; return ""; }
   function token() { var m = document.cookie.match(new RegExp("(?:^|; )" + CK + "=([^;]*)")); return m ? m[1] : ""; }
   function setTok(t, max) { document.cookie = CK + "=" + t + "; Max-Age=" + max + "; Path=/; " + (root() ? "Domain=" + root() + "; " : "") + "Secure; SameSite=Lax"; }
