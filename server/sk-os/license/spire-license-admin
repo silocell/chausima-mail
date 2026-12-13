@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Run on the server as root:  spire-license-admin list | revoke <email-or-key-prefix> | restore <email> | trace <mark>"""
+import sys, os, sqlite3, time, hmac, hashlib
+DB = "/var/lib/spire-license/licence.db"
+env = dict(l.strip().split("=", 1) for l in open("/etc/spire-license/env") if "=" in l)
+con = sqlite3.connect(DB); con.row_factory = sqlite3.Row
+t = lambda s: time.strftime("%Y-%m-%d", time.gmtime(s)) if s else "-"
+a = sys.argv[1:] or ["list"]
+if a[0] == "list":
+    for r in con.execute("select * from licence order by made desc"):
+        n = con.execute("select count(*) from device where licence=?", (r["id"],)).fetchone()[0]
+        d = con.execute("select count(*) from download where licence=?", (r["id"],)).fetchone()[0]
+        print(f'{r["prefix"]}…  {r["email"] or r["owner"][:8]:32} made {t(r["made"])}  devices {n}  downloads {d}  {"OFF " + (r["note"] or "") if r["revoked"] else "active"}')
+elif a[0] in ("revoke", "restore") and len(a) > 1:
+    q = a[1]; rows = con.execute("select id from licence where email=? or prefix like ?", (q.lower(), q.upper() + "%")).fetchall()
+    for r in rows: con.execute("update licence set revoked=?, note=? where id=?", (1 if a[0] == "revoke" else 0, "switched off by admin" if a[0] == "revoke" else None, r["id"]))
+    con.commit(); print(f"{a[0]}d {len(rows)} key(s)")
+elif a[0] == "trace" and len(a) > 1:
+    try: o, ts, tag = a[1].strip().split(".")
+    except ValueError: sys.exit("That doesn't look like a mark (spire-mark:<account>.<time>.<tag>)")
+    ok = hmac.compare_digest(hmac.new(env["SPIRE_MARK_SECRET"].encode(), f"{o}.{ts}".encode(), hashlib.sha256).hexdigest()[:16], tag)
+    print("signature:", "GENUINE (made by our server)" if ok else "NOT valid - not one of ours or it was edited")
+    for r in con.execute("select * from licence where substr(owner,1,8)=?", (o,)): print("account:", r["email"], "| key", r["prefix"] + "…", "| made", t(r["made"]), "| off" if r["revoked"] else "| active")
+    print("downloaded:", time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(ts))))
+else: sys.exit(__doc__)

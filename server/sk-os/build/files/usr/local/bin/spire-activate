@@ -1,0 +1,40 @@
+#!/bin/bash
+# Spire OS: activate this computer with your Spire licence key (get one at https://auth.chausima.com/spire/).
+# The key is typed into a hidden prompt: it is never shown, saved in history or sent anywhere except our licence server.
+set -u
+API="https://auth.chausima.com/spire/api/v1"; DIR=/var/lib/spire
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+mkdir -p "$DIR"; chmod 700 "$DIR"
+dev=$(printf 'spire-device|%s' "$(cat /etc/machine-id)" | sha256sum | cut -d' ' -f1)
+case "${1:-activate}" in
+  activate)
+    printf 'Spire licence key (typing is hidden): '; read -rs key; echo
+    [ -n "$key" ] || { echo "No key typed."; exit 1; }
+    out=$(KEY="$key" DEV="$dev" NAME="$(hostname)" python3 - "$API" <<'PY'
+import json, os, sys, urllib.request, urllib.error
+r = urllib.request.Request(sys.argv[1] + "/activate", json.dumps({"key": os.environ["KEY"], "device": os.environ["DEV"], "name": os.environ["NAME"]}).encode(), {"content-type": "application/json"})
+try: print(json.loads(urllib.request.urlopen(r, timeout=20).read()).get("ok") and "OK")
+except urllib.error.HTTPError as e: print("ERR " + json.loads(e.read() or b"{}").get("error", "refused"))
+except Exception: print("ERR Can't reach the licence server. Check your internet.")
+PY
+)
+    case "$out" in OK) umask 077; printf '%s' "$key" > "$DIR/key"; date +%s > "$DIR/checked"; echo "Activated. Now run: sudo spire-extras";; *) echo "${out#ERR }"; exit 1;; esac ;;
+  refresh)
+    [ -s "$DIR/key" ] || exit 1
+    KEY=$(cat "$DIR/key") DEV="$dev" python3 - "$API" "$DIR" <<'PY'
+import json, os, sys, time, urllib.request, urllib.error
+r = urllib.request.Request(sys.argv[1] + "/refresh", json.dumps({"key": os.environ["KEY"], "device": os.environ["DEV"]}).encode(), {"content-type": "application/json"})
+try:
+    urllib.request.urlopen(r, timeout=20); open(sys.argv[2] + "/checked", "w").write(str(int(time.time())))
+except urllib.error.HTTPError as e:                       # refused: the key was switched off or this computer was removed
+    if e.code in (403, 409): os.remove(sys.argv[2] + "/key")
+except Exception: pass                                    # offline: the 14-day lease carries on
+PY
+    ;;
+  status)
+    if [ -s "$DIR/key" ]; then age=$(( ( $(date +%s) - $(cat "$DIR/checked" 2>/dev/null || echo 0) ) / 86400 ))
+      [ "$age" -le 14 ] && echo "Spire licence: active (last checked $age day(s) ago)" || echo "Spire licence: needs a check - connect to the internet and run: sudo spire-activate refresh"
+    else echo "Spire licence: not activated. Run: sudo spire-activate"; fi ;;
+  remove) rm -f "$DIR/key" "$DIR/checked"; echo "Removed from this computer. Free its place at auth.chausima.com/spire/" ;;
+  *) echo "spire-activate [activate | refresh | status | remove]";;
+esac

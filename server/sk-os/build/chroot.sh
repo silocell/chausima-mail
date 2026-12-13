@@ -181,6 +181,7 @@ systemctl set-default graphical.target
 # Docker and the virtual-machine service start when first used, not on every start (faster, and they can't hold it up)
 systemctl disable docker.service containerd.service libvirtd.service 2>/dev/null || true
 systemctl enable docker.socket libvirtd.socket 2>/dev/null || true
+systemctl enable spire-licence-check.timer 2>/dev/null || true
 if dpkg -s linux-generic-hwe-24.04 >/dev/null 2>&1; then
   apt-mark auto linux-generic linux-image-generic linux-headers-generic >/dev/null 2>&1 || true
   $APT purge linux-generic linux-image-generic linux-headers-generic >/dev/null 2>&1 || true

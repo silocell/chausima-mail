@@ -1,0 +1,6 @@
+[Unit]
+Description=Spire OS licence check
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/spire-activate refresh

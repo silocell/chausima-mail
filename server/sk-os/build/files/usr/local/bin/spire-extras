@@ -1,0 +1,22 @@
+#!/bin/bash
+# Spire OS: download and install the Spire extras (needs an activated licence: sudo spire-activate).
+set -eu
+API="https://auth.chausima.com/spire/api/v1"; DIR=/var/lib/spire
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+[ -s "$DIR/key" ] || { echo "Not activated yet. Run: sudo spire-activate"; exit 1; }
+age=$(( ( $(date +%s) - $(cat "$DIR/checked" 2>/dev/null || echo 0) ) / 86400 ))
+[ "$age" -le 14 ] || /usr/local/bin/spire-activate refresh
+[ -s "$DIR/key" ] || { echo "Your licence isn't valid any more. See auth.chausima.com/spire/"; exit 1; }
+dev=$(printf 'spire-device|%s' "$(cat /etc/machine-id)" | sha256sum | cut -d' ' -f1)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+KEY=$(cat "$DIR/key") DEV="$dev" python3 - "$API" "$tmp" <<'PY'
+import hashlib, json, os, sys, urllib.request, urllib.error
+r = urllib.request.Request(sys.argv[1] + "/extras", json.dumps({"key": os.environ["KEY"], "device": os.environ["DEV"]}).encode(), {"content-type": "application/json"})
+try:
+    x = urllib.request.urlopen(r, timeout=120); data = x.read(); want = x.headers.get("X-Spire-SHA256")
+except urllib.error.HTTPError as e: sys.exit(json.loads(e.read() or b"{}").get("error", "refused"))
+if hashlib.sha256(data).hexdigest() != want: sys.exit("The download was damaged. Try again.")
+open(sys.argv[2] + "/extras.tar.gz", "wb").write(data)
+PY
+mkdir -p /opt/spire-extras && tar xzf "$tmp/extras.tar.gz" -C /opt/spire-extras --no-same-owner
+echo "Spire extras installed in /opt/spire-extras"

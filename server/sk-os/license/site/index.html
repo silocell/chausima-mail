@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spire OS licence · Chausima</title>
+<style>
+:root{--ink:#111113;--soft:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--red:#E0432E}
+@media(prefers-color-scheme:dark){:root{--ink:#f5f5f7;--soft:#9a9aa0;--line:#2c2c30;--bg:#0c0c0e}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:640px;margin:0 auto;padding:40px 20px}h1{font-size:2rem;letter-spacing:-.03em;margin:0 0 6px}
+.card{background:Canvas;border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:18px}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:999px;padding:11px 20px;background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-block}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+code,.key{font:600 1.15rem ui-monospace,Menlo,monospace;letter-spacing:.04em;word-break:break-all}
+.key{display:block;background:var(--bg);border:1px dashed var(--red);border-radius:12px;padding:14px;margin:12px 0}
+small,.soft{color:var(--soft)}.err{color:var(--red);min-height:1.4em}li{margin:4px 0}
+table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid var(--line)}
+</style></head><body><main>
+<h1>Spire OS licence</h1>
+<p class="soft">Spire OS itself is free to download and share. The licence unlocks the <b>Spire extras</b> (our own apps and tools). One key per account, on up to 3 computers.</p>
+<div class="card" id="out"></div>
+<div class="card"><b>On your Spire OS computer</b>
+<ol><li>Open a terminal and run <code>sudo spire-activate</code></li><li>Type your key (it stays hidden), then press Enter</li><li>Run <code>sudo spire-extras</code> to install the extras</li></ol>
+<small>Never share your key. If it leaks, make a new one here and the old one stops working.</small></div>
+<p class="err" id="err"></p>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},tok=null,SS="hwl.spire";
+  function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  if(/access_token=/.test(location.hash)){try{sessionStorage.setItem(SS,new URLSearchParams(location.hash.slice(1)).get("access_token")||"");history.replaceState(null,"",location.pathname)}catch(e){}}
+  try{tok=sessionStorage.getItem(SS)}catch(e){}
+  try{var c=JSON.parse(atob(tok.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(!c.exp||c.exp*1000<Date.now()+30000)tok=null}catch(e){tok=null}
+  function api(m,p,b){return fetch("/spire/api"+p,{method:m,headers:{"content-type":"application/json",Authorization:"Bearer "+tok},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Something went wrong.");return j})})}
+  function draw(){
+    if(!tok){$("out").innerHTML='<p>Sign in with your Chausima Account to get your key.</p><a class="btn" href="/?next='+encodeURIComponent(location.origin+"/spire/")+'">Sign in</a>';return}
+    api("GET","/v1/me").then(function(j){
+      var h='<p class="soft">Signed in as <b>'+esc(j.email)+'</b></p>';
+      if(j.key){h+='<p>Your key starts <code>'+esc(j.key)+'</code> <small>(shown in full only once, when you make it)</small></p><b>Computers ('+j.devices.length+' of '+j.max+')</b><table>'+
+        (j.devices.map(function(d){return'<tr><td>'+esc(d.name)+'<br><small>since '+new Date(d.first*1000).toLocaleDateString("en-GB")+'</small></td><td align=right><button class="alt" data-rm="'+d.id+'">Remove</button></td></tr>'}).join("")||'<tr><td class="soft">None yet.</td></tr>')+'</table><p><button class="alt" id="mk">Make a new key (cancels this one)</button></p>'}
+      else h+='<p>You don\'t have a key yet.</p><button id="mk">Make my key</button>';
+      $("out").innerHTML=h;
+      $("mk").onclick=function(){if(j.key&&!confirm("Make a new key? The old key stops working on every computer."))return;
+        api("POST","/v1/key",{}).then(function(k){$("out").innerHTML='<p><b>Your key</b>: copy it now. It is only shown once.</p><span class="key">'+esc(k.key)+'</span><button id="cp">Copy</button> <button class="alt" id="done">Done</button>';
+          $("cp").onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(k.key);$("cp").textContent="Copied"};$("done").onclick=draw}).catch(function(e){$("err").textContent=e.message})};
+      document.querySelectorAll("[data-rm]").forEach(function(b){b.onclick=function(){api("POST","/v1/device/"+b.dataset.rm+"/remove",{}).then(draw)}});
+    }).catch(function(e){if(/Sign in|expired/.test(e.message)){tok=null;try{sessionStorage.removeItem(SS)}catch(x){}}$("err").textContent=e.message;if(!tok)draw()});
+  }
+  draw();
+})();
+</script></main></body></html>
