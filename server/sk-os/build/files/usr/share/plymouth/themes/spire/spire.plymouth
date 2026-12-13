@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Spire OS
+Description=Spire OS start-up animation
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/spire
+ScriptFile=/usr/share/plymouth/themes/spire/spire.script

@@ -35,7 +35,7 @@ req ca-certificates gnupg wget curl apt-transport-https software-properties-comm
 say "base system, kernel, live boot"
 req systemd-sysv dbus sudo locales tzdata console-setup keyboard-configuration kbd \
   linux-generic casper discover laptop-detect os-prober network-manager wpasupplicant \
-  plymouth plymouth-theme-spinner grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub2-common efibootmgr \
+  plymouth plymouth-theme-spinner plymouth-label grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub2-common efibootmgr \
   bash-completion nano less htop zip unzip p7zip-full xz-utils rsync git build-essential python3 python3-pip pciutils usbutils
 locale-gen en_GB.UTF-8 en_US.UTF-8 >/dev/null
 update-locale LANG=en_GB.UTF-8
@@ -150,10 +150,11 @@ printf 'DISTRIB_ID=Ubuntu\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_D
 printf 'Spire OS %s \\n \\l\n\n' "$VERSION" > /etc/issue
 printf 'Spire OS %s\n' "$VERSION" > /etc/issue.net
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Spire OS"/' /etc/default/grub 2>/dev/null || echo 'GRUB_DISTRIBUTOR="Spire OS"' >> /etc/default/grub
-# boot splash: the Chausima Systems mark on the spinner theme
+# boot splash: the Spire OS start-up animation (its own theme; the spinner stays as a backup)
 cp /usr/share/sk-os/splash.png /usr/share/plymouth/themes/spinner/watermark.png
-update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 200 >/dev/null
-update-alternatives --set default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth >/dev/null
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spinner/spinner.plymouth 100 >/dev/null
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/spire/spire.plymouth 200 >/dev/null
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/spire/spire.plymouth >/dev/null
 
 say "running inside VMware, VirtualBox-like VMs or QEMU: screen size, copy-paste, mouse (each only starts in its own VM)"
 opt open-vm-tools open-vm-tools-desktop spice-vdagent qemu-guest-agent

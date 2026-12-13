@@ -1,0 +1,30 @@
+# Spire OS start-up: the spire rises, the red base slides in, the name fades up, then three dots pulse while it loads.
+Window.SetBackgroundTopColor(0.047, 0.047, 0.055);
+Window.SetBackgroundBottomColor(0.047, 0.047, 0.055);
+W = Window.GetWidth(); H = Window.GetHeight(); cx = W / 2; cy = H / 2 - 60;
+spire.img = Image("spire.png"); spire.s = Sprite(spire.img); spire.s.SetOpacity(0);
+bar.img = Image("bar.png"); bar.s = Sprite(bar.img); bar.s.SetOpacity(0);
+name.img = Image("name.png"); name.s = Sprite(name.img); name.s.SetOpacity(0);
+dot.img = Image("dot.png");
+for (i = 0; i < 3; i++) { dots[i] = Sprite(dot.img); dots[i].SetPosition(cx - 30 + i * 24, cy + 200, 1); dots[i].SetOpacity(0); }
+t = 0;
+fun ease(x) { if (x < 0) return 0; if (x > 1) return 1; return 1 - (1 - x) * (1 - x) * (1 - x); }
+fun refresh() {
+  t++;
+  a = ease(t / 40);
+  spire.s.SetPosition(cx - 60, cy - 120 + (1 - a) * 80, 2); spire.s.SetOpacity(a);
+  b = ease((t - 25) / 30);
+  bar.s.SetPosition(cx - 75 - (1 - b) * 200, cy + 64, 3); bar.s.SetOpacity(b);
+  n = ease((t - 45) / 30);
+  name.s.SetPosition(cx - 160, cy + 105 + (1 - n) * 20, 2); name.s.SetOpacity(n);
+  if (t > 70) { for (i = 0; i < 3; i++) { p = Math.Sin((t - 70) / 8 - i * 0.9); if (p < 0) p = 0; dots[i].SetOpacity(0.25 + 0.75 * p); } }
+}
+Plymouth.SetRefreshFunction(refresh);
+msg = Sprite(); msg.SetPosition(cx - 200, H - 80, 5);
+fun show_message(text) { msg.SetImage(Image.Text(text, 0.6, 0.6, 0.63)); }
+Plymouth.SetMessageFunction(show_message);
+pw.s = Sprite(); pw.box = Sprite();
+fun ask(prompt, bullets) { pw.s.SetImage(Image.Text(prompt + "  " + bullets, 1, 1, 1)); pw.s.SetPosition(cx - 160, cy + 240, 6); }
+Plymouth.SetDisplayPasswordFunction(ask);
+fun normal() { pw.s.SetImage(Image.Text("", 1, 1, 1)); }
+Plymouth.SetDisplayNormalFunction(normal);
