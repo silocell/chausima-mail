@@ -186,34 +186,34 @@ var HwlLock = (function () {
       ".hl ul{list-style:none;margin:30px 0 0;padding:0;border-top:1px solid #222228}.hl li{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #222228;font-size:16px}" +
       ".hl li b{font-weight:500;color:#d8d8de}.hl li span{color:#ff6a55;font-weight:600;font-size:14px}.hl li span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4a33;margin-right:9px}" +
       ".hl small{display:block;margin-top:26px;color:#5f5f68;font-size:13px}.hl input{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}" +
-      ".hl.no h1{animation:hlno .3s}@keyframes hlno{30%{opacity:.35}}" +
+      ".hl-box{display:none;margin-top:34px;max-width:420px}.hl-box.on{display:block}.hl-box input{position:static;opacity:1;width:100%;height:auto;padding:14px 16px;border:1px solid #3a3a42;border-radius:12px;background:#141418;color:#fff;font-size:17px;-webkit-user-select:text;user-select:text;outline:none}.hl-box input:focus{border-color:#ff6a55}.hl-box small{margin-top:8px;color:#6f6f78}.hl.no .hl-box input{border-color:#ff4a33}.hl.no h1{animation:hlno .3s}@keyframes hlno{30%{opacity:.35}}" +
       ".hlpill{position:fixed;left:12px;bottom:12px;z-index:2147483500;background:#111113;color:#f5f5f7;border:1px solid #333;border-radius:999px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;opacity:.92}";
     document.head.appendChild(st);
     var o = document.createElement("div"); o.className = "hl"; o.setAttribute("role", "alert");
     var rows = ["Websites", "Accounts and sign-in", "Mail", "Homework Launchpad", "Chausima Search", "Files and Suite", "AI services"];
     o.innerHTML = '<div class="hl-in"><span class="hl-tag">CRITICAL SECURITY ERROR</span><h1>Critical security error</h1>' +
       '<p>A critical security error was detected. As a precaution, all HWL Systems and Chausima Systems have been shut down while it is investigated.</p>' +
-      '<p>Please check back later. Nothing you do on this page is needed.</p><ul>' +
+      '<p>Please check back later. Nothing you do on this page is needed.</p><div class="hl-box"><input class="hl-pass" type="password" placeholder="Passphrase" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><small>Press Enter to sign in. Esc to close.</small></div><ul>' +
       rows.map(function (r) { return "<li><b>" + r + "</b><span>Shut down</span></li>"; }).join("") + '</ul><small>Error code HWL-SEC-LOCK</small></div>' +
       '<input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">';
     document.body.appendChild(o);
     document.documentElement.style.overflow = "hidden";
-    var inp = o.querySelector("input"), h1 = o.querySelector("h1"), buf = "", pw = "", phase = 0, taps = [], busy = false;
-    function feed(s) { if (busy) return; if (phase === 0) { buf = (buf + s).slice(-5).toUpperCase(); if (buf === "LOGIN") { phase = 1; pw = ""; h1.style.opacity = ".6"; setTimeout(function () { h1.style.opacity = ""; }, 140); } } else pw += s; }
-    function reset(bad) { phase = 0; buf = ""; pw = ""; if (bad) { o.classList.remove("no"); void o.offsetWidth; o.classList.add("no"); } }
+    var inp = o.querySelector("input:not(.hl-pass)"), box = o.querySelector(".hl-box"), pin = o.querySelector(".hl-pass"), h1 = o.querySelector("h1"), buf = "", pw = "", phase = 0, taps = [], busy = false;
+    function feed(s) { if (busy) return; buf = (buf + s).slice(-5).toUpperCase(); if (buf === "LOGIN") { buf = ""; openBox(); } }
+    function openBox() { box.className = "hl-box on"; pin.value = ""; setTimeout(function () { try { pin.focus(); } catch (e) {} }, 30); }
+    function closeBox() { box.className = "hl-box"; pin.value = ""; buf = ""; try { inp.focus(); } catch (e) {} }
+    function reset(bad) { buf = ""; if (bad) { o.classList.remove("no"); void o.offsetWidth; o.classList.add("no"); pin.value = ""; try { pin.focus(); } catch (e) {} } }
     function submit() {
-      if (phase !== 1 || !pw || busy) return reset(false);
-      busy = true; var p = pw; pw = ""; phase = 0; buf = "";
+      var p = pin.value; if (!p || busy) return;
+      busy = true;
       fetch(API + "/unlock", { method: "POST", headers: { Authorization: "Bearer " + p }, cache: "no-store" })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (j) { busy = false; if (j && j.token) { setTok(j.token, j.max || 3600); location.reload(); } else reset(true); }, function () { busy = false; reset(true); });
     }
+    pin.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } else if (e.key === "Escape") closeBox(); e.stopPropagation(); });
     inp.addEventListener("input", function () { var v = inp.value; inp.value = ""; if (v) feed(v); });
-    inp.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); submit(); } else if (e.key === "Escape") reset(false);
-      else if (e.key === "Backspace") { if (phase === 1) pw = pw.slice(0, -1); else buf = buf.slice(0, -1); }
-    });
-    document.addEventListener("keydown", function () { if (document.activeElement !== inp) inp.focus(); }, true);
+    inp.addEventListener("keydown", function (e) { if (e.key === "Backspace") buf = buf.slice(0, -1); else if (e.key === "Escape") buf = ""; });
+    document.addEventListener("keydown", function () { if (document.activeElement !== inp && document.activeElement !== pin) inp.focus(); }, true);
     h1.addEventListener("click", function () { var n = Date.now(); taps.push(n); taps = taps.filter(function (t) { return n - t < 3000; }); if (taps.length >= 5) { taps = []; inp.focus(); } });
     try { inp.focus(); } catch (e) {}
   }
@@ -236,7 +236,7 @@ var HwlLock = (function () {
   var lockAsked = false;
   function play(kind, opts) {
     opts = opts || {};
-    if (!lockAsked) {   /* lockdown: if the switch is on, the whole page is replaced by the critical security error screen */
+    if (!lockAsked && !opts.noLock) {   /* lockdown: if the switch is on, the whole page is replaced by the critical security error screen */
       lockAsked = true;
       HwlLock.check(function (locked, st) { if (locked) HwlLock.show(); else if (st && st.unlocked) HwlLock.pill(st.left); });
     }
