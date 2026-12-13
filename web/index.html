@@ -147,6 +147,13 @@ dialog#write::backdrop{background:rgba(15,19,23,.45)}
 .wrow label{width:64px;color:var(--soft);font-size:15px;flex:none}
 .wrow input{flex:1;border:0;background:transparent;padding:12px 0;min-width:0}
 .wrow input:focus{outline:none}
+.rcp{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;min-width:0}
+.rcp input{flex:1;min-width:140px;padding:6px 0!important}
+.chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;background:var(--hover,#F2F2F5);border:1px solid var(--line);border-radius:999px;padding:2px 2px 2px 10px;font-size:14px;line-height:1.5}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.bad{background:#FDECEA;border-color:#F3B7AE;color:#B3261E}
+.chip button{border:0;background:none;color:var(--soft);width:24px;height:24px;border-radius:50%;font-size:16px;line-height:1;cursor:pointer;padding:0}
+.chip button:hover{background:rgba(0,0,0,.08)}
 .wform textarea{flex:1;min-height:240px;border:0;background:transparent;padding:16px 20px;resize:vertical}
 .wform textarea:focus{outline:none}
 .wfoot{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
@@ -554,8 +561,9 @@ h1,h2,.brand span,#listTitle{font-family:Inter,-apple-system,BlinkMacSystemFont,
   <form class="wform" id="writeForm" method="dialog" novalidate>
     <div class="whead"><h2 id="wTitle">New message</h2>
       <button class="iconbtn" type="button" id="wClose" aria-label="Close without sending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="wrow"><label for="wTo">To</label><input id="wTo" autocomplete="off" placeholder="name@example.com, another@example.com"></div>
-    <div class="wrow"><label for="wCc">Cc</label><input id="wCc" autocomplete="off"></div>
+    <div class="wrow"><label for="wTo">To</label><div class="rcp"><input id="wTo" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" placeholder="Add people: type an address, then space"></div></div>
+    <div class="wrow"><label for="wCc">Cc</label><div class="rcp"><input id="wCc" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email"></div></div>
+    <div class="wrow"><label for="wBcc" title="Hidden copy: the others won't see these addresses">Bcc</label><div class="rcp"><input id="wBcc" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" placeholder="Hidden copies"></div></div>
     <div class="wrow"><label for="wSubj">Subject</label><input id="wSubj"></div>
     <label class="sr" for="wBody">Message</label><textarea id="wBody"></textarea>
     <div class="watts" id="wAtts" aria-live="polite"></div>
@@ -701,6 +709,50 @@ function parseList(s) {
   });
 }
 const okEmail = (e) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e);
+/* ---------- To / Cc / Bcc: each address becomes a bubble (space, comma, Enter or leaving the box) ---------- */
+const RC = { wTo: [], wCc: [], wBcc: [] };
+function splitAddrs(s) {                  // commas, semicolons, new lines; plain addresses may also be split by spaces
+  const out = [];
+  for (const part of String(s || "").split(/[,;\n]/)) {
+    const p = part.trim(); if (!p) continue;
+    if (p.includes("<")) { out.push(p); continue; }
+    let name = [];                         // "Eve Smith eve@x.com bob@y.com": words before an address are its name
+    for (const w of p.split(/\s+/)) { if (w.includes("@")) { out.push(name.length ? `${name.join(" ")} <${w}>` : w); name = []; } else name.push(w); }
+    if (name.length) out.push(name.join(" "));
+  }
+  return out;
+}
+function drawChips(id) {
+  const box = $(id).parentNode; box.querySelectorAll(".chip").forEach((c) => c.remove());
+  RC[id].forEach((a, i) => {
+    const p = parseList(a)[0] || { email: a }, c = document.createElement("span"), t = document.createElement("span"), x = document.createElement("button");
+    c.className = "chip" + (okEmail(p.email) ? "" : " bad"); c.title = p.email; t.textContent = p.name || p.email;
+    x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remove " + p.email);
+    x.onclick = () => { RC[id].splice(i, 1); drawChips(id); $(id).focus(); };
+    c.append(t, x); box.insertBefore(c, $(id));
+  });
+  $(id).placeholder = id === "wTo" && !RC[id].length ? "Add people: type an address, then space" : id === "wBcc" && !RC[id].length ? "Hidden copies" : "";
+}
+function takeTyped(id) { const v = $(id).value; if (!v.trim()) return; RC[id].push(...splitAddrs(v)); $(id).value = ""; drawChips(id); }
+function setRecips(id, s) { RC[id] = splitAddrs(s); $(id).value = ""; drawChips(id); }
+function recips(id) {
+  const seen = new Set();
+  return parseList([...RC[id], ...splitAddrs($(id).value)].join(",")).filter((x) => { const k = x.email.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+for (const id of ["wTo", "wCc", "wBcc"]) {
+  const el = $(id);
+  el.addEventListener("input", () => {     // a comma or semicolon always ends one; a space only after an address
+    const v = el.value, open = v.includes("<") && !v.includes(">");
+    if (!open && (/[,;]$/.test(v) || (/\s$/.test(v) && /@\S*\.\S+\s$/.test(v)))) takeTyped(id);
+  });
+  el.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === "Tab") && el.value.trim()) { if (e.key === "Enter") e.preventDefault(); takeTyped(id); }
+    else if (e.key === "Backspace" && !el.value && RC[id].length) { RC[id].pop(); drawChips(id); }
+  });
+  el.addEventListener("blur", () => takeTyped(id));
+  el.addEventListener("paste", () => setTimeout(() => takeTyped(id), 0));
+  el.parentNode.addEventListener("click", (e) => { if (e.target === el.parentNode) el.focus(); });
+}
 const AV = ["#E0432E", "#3554D1", "#8B3F9E", "#16916B", "#B86A2E", "#9B3B6E", "#3F7FA6", "#8A6A1F"];
 /* ---------- is it really from us? ----------
    When mail arrives, our mail server checks who really sent it (DKIM, SPF, DMARC) and writes the answer at the very
@@ -1189,18 +1241,18 @@ function openWrite(kind, m, html, text) {
   if (m && (kind === "edit" || kind === "fwd")) for (const a of (m.attachments || []).filter((a) => a.blobId && (a.disposition !== "inline" || !a.cid)))
     S.atts.push({ id: ++attSeq, name: a.name || "attachment", type: a.type || "application/octet-stream", size: a.size || 0, blobId: a.blobId, done: true });
   setTimeout(drawAtts, 0);
-  $("wTo").value = $("wCc").value = $("wSubj").value = $("wBody").value = "";
+  setRecips("wTo", ""); setRecips("wCc", ""); setRecips("wBcc", ""); $("wSubj").value = $("wBody").value = "";
   $("wTitle").textContent = "New message";
   if (m && kind === "edit") {
-    $("wTitle").textContent = "Draft"; $("wTo").value = addrs(m.to); $("wCc").value = addrs(m.cc); $("wSubj").value = m.subject || ""; $("wBody").value = text || "";
+    $("wTitle").textContent = "Draft"; setRecips("wTo", addrs(m.to)); setRecips("wCc", addrs(m.cc)); setRecips("wBcc", addrs(m.bcc)); $("wSubj").value = m.subject || ""; $("wBody").value = text || "";
     S.reply = { draftId: m.id };
   } else if (m && (kind === "reply" || kind === "all")) {
     $("wTitle").textContent = "Reply";
     const back = (m.replyTo && m.replyTo.length ? m.replyTo : m.from) || [];
-    $("wTo").value = addrs(back);
+    setRecips("wTo", addrs(back));
     if (kind === "all") {
       const mine = S.email.toLowerCase(), seen = new Set(back.map((x) => x.email.toLowerCase()));
-      $("wCc").value = addrs([...(m.to || []), ...(m.cc || [])].filter((x) => x.email && x.email.toLowerCase() !== mine && !seen.has(x.email.toLowerCase())));
+      setRecips("wCc", addrs([...(m.to || []), ...(m.cc || [])].filter((x) => x.email && x.email.toLowerCase() !== mine && !seen.has(x.email.toLowerCase()))));
     }
     $("wSubj").value = /^re:/i.test(m.subject || "") ? m.subject : "Re: " + (m.subject || "");
     $("wBody").value = quote(m, text, html);
@@ -1292,7 +1344,7 @@ function draftObject(ident) {
   const drafts = role("drafts");
   const obj = {
     mailboxIds: drafts ? { [drafts.id]: true } : {}, keywords: { $draft: true, $seen: true },
-    from: [{ name: ident.name || "", email: ident.email }], to: parseList($("wTo").value), cc: parseList($("wCc").value),
+    from: [{ name: ident.name || "", email: ident.email }], to: recips("wTo"), cc: recips("wCc"), bcc: recips("wBcc"),
     subject: $("wSubj").value.trim(), bodyValues: { b: { value: $("wBody").value } }, textBody: [{ partId: "b", type: "text/plain" }]
   };
   if (S.reply && S.reply.inReplyTo) { obj.inReplyTo = S.reply.inReplyTo; obj.references = S.reply.references; }
@@ -1311,9 +1363,10 @@ $("wDraft").onclick = async () => {
 };
 $("writeForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const to = parseList($("wTo").value), cc = parseList($("wCc").value);
-  const bad = [...to, ...cc].find((x) => !okEmail(x.email));
-  if (!to.length) { $("wErr").textContent = "Add who it's to."; $("wTo").focus(); return; }
+  ["wTo", "wCc", "wBcc"].forEach(takeTyped);
+  const to = recips("wTo"), cc = recips("wCc"), bcc = recips("wBcc");
+  const bad = [...to, ...cc, ...bcc].find((x) => !okEmail(x.email));
+  if (!to.length && !bcc.length) { $("wErr").textContent = "Add who it's to."; $("wTo").focus(); return; }
   if (bad) { $("wErr").textContent = `"${bad.email}" doesn't look like an email address.`; return; }
   if (!$("wSubj").value.trim() && !$("wErr").dataset.nosubj) { $("wErr").textContent = "No subject. Press Send again to send it anyway."; $("wErr").dataset.nosubj = "1"; return; }
   if (attsBusy()) { $("wErr").textContent = "Wait for the attachments to finish uploading."; return; }
@@ -1323,7 +1376,9 @@ $("writeForm").addEventListener("submit", async (e) => {
   let ident;
   try { ident = await myIdentity(); } catch (err) { $("wErr").textContent = err.message === "AUTH" ? "Please sign in again." : err.message; return; }
   /* undo send: the message is fixed now, then waits a few seconds so a slip can be taken back */
-  const obj = draftObject(ident), draftId = S.reply && S.reply.draftId, replyOf = S.reply && S.reply.of, wait = +(pref.get("cm.undo") || 8);
+  const obj = draftObject(ident); delete obj.bcc;
+  const rcpt = [...new Map([...to, ...cc, ...bcc].map((x) => [x.email.toLowerCase(), { email: x.email }])).values()];
+  const draftId = S.reply && S.reply.draftId, replyOf = S.reply && S.reply.of, wait = +(pref.get("cm.undo") || 8);
   $("write").close();
   const doSend = async () => {
     S.sending = null;
@@ -1334,7 +1389,7 @@ $("writeForm").addEventListener("submit", async (e) => {
       if (sent) after[`mailboxIds/${sent.id}`] = true;
       const res = await jmap([
         ["Email/set", { accountId: S.acct, create: { k: obj }, ...(draftId ? { destroy: [draftId] } : {}) }, "e"],
-        ["EmailSubmission/set", { accountId: S.acct, create: { s: { identityId: ident.id, emailId: "#k" } }, onSuccessUpdateEmail: { "#s": after } }, "x"],
+        ["EmailSubmission/set", { accountId: S.acct, create: { s: { identityId: ident.id, emailId: "#k", envelope: { mailFrom: { email: ident.email }, rcptTo: rcpt } } }, onSuccessUpdateEmail: { "#s": after } }, "x"],
         ...(replyOf ? [["Email/set", { accountId: S.acct, update: { [replyOf]: { "keywords/$answered": true } } }, "a"]] : [])
       ]);
       const e1 = pick(res, "e"), x = pick(res, "x");
