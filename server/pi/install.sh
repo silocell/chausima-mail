@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# π for chausima.com/finder: pauses YaCy, and works out π in binary on the server in maintenance time instead.
+# π for chausima.com/finder: pauses YaCy, and works out π in binary on the server in maintenance time instead:
+# 537 million binary digits the first night, then double each night until the server's memory or disk is the limit.
 #   sudo bash install.sh            pause YaCy, set up the π job (runs at the next maintenance: 20:05, or 00:05 on late nights)
 #   sudo bash install.sh --now      the same, and start working out π straight away (low priority)
 #   sudo bash install.sh --resume   turn YaCy back on (π files stay)
@@ -34,41 +35,52 @@ fi
 say "the π job (/usr/local/bin/hwl-pi)"
 cat > /usr/local/bin/hwl-pi <<'P'
 #!/usr/bin/env bash
-# Works out π in binary once, in a container, at the lowest priority, then puts the files where Caddy serves them.
-# Safe to run again: stops if already done or running. "hwl-pi now" skips the wait for maintenance time.
+# Works out π in binary, a bigger amount each maintenance night: 537 million binary digits first (about 161 million
+# ordinary digits), then double each night, until the next size wouldn't fit in the server's memory or disk.
+# π's digits never change, so a bigger run only ADDS files; the ones already served stay as they are.
+# Runs in a container at the lowest priority. Safe to run again. "hwl-pi now" skips the wait for maintenance time.
 if [ -d /mnt/launchpad-data ]; then DATA=/mnt/launchpad-data/pi; else DATA=/srv/pi; fi
-PUB=$DATA/public; WORK=$DATA/work; LOG=/var/log/hwl-pi.log
+PUB=$DATA/public; WORK=$DATA/work; LOG=/var/log/hwl-pi.log; CH=8388608
 log() { echo "$(date '+%F %H:%M') $*" | tee -a $LOG; }
 st() { echo "$1" > "$PUB/status.json.tmp" && mv "$PUB/status.json.tmp" "$PUB/status.json"; chcon -t httpd_sys_content_t "$PUB/status.json" 2>/dev/null || true; }
-grep -q '"done": true' "$PUB/status.json" 2>/dev/null && { echo "π already worked out"; exit 0; }
 docker ps --format '{{.Names}}' | grep -qx hwl-pi && { echo "π job already running"; exit 0; }
 if [ "${1:-}" != now ] && /usr/local/bin/hwl-sleep now 2>/dev/null | grep -q 'now: day'; then echo "daytime: waiting for maintenance"; exit 0; fi
-AVAIL=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
-if [ "$AVAIL" -ge 10 ]; then BITS=$((1<<30)); else BITS=$((1<<28)); fi   # a billion binary digits if there's room
+HAVE=$(ls "$PUB"/bin-*.bin 2>/dev/null | wc -l); HAVEBITS=$((HAVE * CH * 8))
+if [ "$HAVE" -eq 0 ]; then BITS=$((1<<29)); else BITS=$((HAVEBITS * 2)); fi
+BYTES=$((BITS / 8))
+MEM=$(awk '/MemAvailable/{print $2*1024}' /proc/meminfo); DISK=$(df -B1 --output=avail "$DATA" | tail -1)
+# working out π needs about 10 times the result in memory; keep 3 times the result free on disk
+if [ $((BYTES * 10)) -gt "$MEM" ] || [ $((BYTES * 3)) -gt "$DISK" ]; then
+  log "biggest size this server can do: $HAVEBITS binary digits (next, $BITS, needs $((BYTES*10/1073741824)) GB memory; $((MEM/1073741824)) GB free)"
+  st "{\"done\": true, \"bits\": $HAVEBITS, \"chunks\": $HAVE, \"chunk_bytes\": $CH, \"final\": true}"; exit 0
+fi
 mkdir -p "$WORK"; rm -f "$WORK"/*
-log "starting: $BITS binary digits ($AVAIL GB free)"
-st "{\"done\": false, \"step\": \"working out π\", \"bits\": $BITS, \"started\": $(date +%s)}"
+log "starting: $BITS binary digits (have $HAVEBITS)"
+if [ "$HAVE" -gt 0 ]; then st "{\"done\": true, \"bits\": $HAVEBITS, \"chunks\": $HAVE, \"chunk_bytes\": $CH, \"next\": $BITS}"
+else st "{\"done\": false, \"step\": \"working out π\", \"bits\": $BITS}"; fi
 docker rm -f hwl-pi >/dev/null 2>&1 || true
-if docker run --name hwl-pi --rm --cpu-shares 128 -e BITS=$BITS -v "$WORK:/work:z" python:3.12-slim sh -c '
+if docker run --name hwl-pi --rm --cpu-shares 128 -e BITS=$BITS -e SKIP=$HAVE -e CH=$CH -v "$WORK:/work:z" python:3.12-slim sh -c '
 pip install -q --root-user-action=ignore gmpy2 >/dev/null 2>&1 && python3 - <<"PY"
 import gmpy2, os, time
-N = int(os.environ["BITS"]); CH = 8 * 1024 * 1024; t0 = time.time()
+N = int(os.environ["BITS"]); SKIP = int(os.environ["SKIP"]); CH = int(os.environ["CH"]); t0 = time.time()
 gmpy2.get_context().precision = N + 512
 frac = gmpy2.const_pi() - 3
-z = gmpy2.mpz(gmpy2.floor(gmpy2.mul_2exp(frac, N)))
-b = int(z).to_bytes(N // 8, "big")
+z = gmpy2.mpz(gmpy2.floor(gmpy2.mul_2exp(frac, N))); del frac
+b = z.to_bytes(N // 8, "big") if hasattr(z, "to_bytes") else int(z).to_bytes(N // 8, "big"); del z
 assert b[:8].hex() == "243f6a8885a308d3", b[:8].hex()          # π = 3.243F6A8885A308D3... in hexadecimal
+open("/work/first.bin", "wb").write(b[:CH])                      # to check against the file already served
 for n, i in enumerate(range(0, len(b), CH)):
-    open(f"/work/bin-{n:03d}.bin", "wb").write(b[i:i + CH])
+    if n >= SKIP: open(f"/work/bin-{n:03d}.bin", "wb").write(b[i:i + CH])
 print("worked out", N, "binary digits in", int(time.time() - t0), "seconds")
 PY' >> $LOG 2>&1; then
-  n=$(ls "$WORK"/bin-*.bin | wc -l)
-  mv "$WORK"/bin-*.bin "$PUB"/ && chcon -t httpd_sys_content_t "$PUB"/bin-*.bin 2>/dev/null || true
-  chmod 644 "$PUB"/bin-*.bin
-  st "{\"done\": true, \"bits\": $BITS, \"chunks\": $n, \"chunk_bytes\": 8388608, \"finished\": $(date +%s)}"
-  log "done: $n files"
+  if [ "$HAVE" -gt 0 ] && ! cmp -s "$WORK/first.bin" "$PUB/bin-000.bin"; then log "new run doesn't match the old files - not using it"; exit 1; fi
+  mv "$WORK"/bin-*.bin "$PUB"/ && chmod 644 "$PUB"/bin-*.bin && chcon -t httpd_sys_content_t "$PUB"/bin-*.bin 2>/dev/null || true
+  rm -f "$WORK"/first.bin
+  n=$(ls "$PUB"/bin-*.bin | wc -l)
+  st "{\"done\": true, \"bits\": $((n * CH * 8)), \"chunks\": $n, \"chunk_bytes\": $CH, \"finished\": $(date +%s)}"
+  log "done: $((n * CH * 8)) binary digits in $n files"
 else
-  st "{\"done\": false, \"step\": \"failed - will try again next maintenance\"}"
+  [ "$HAVE" -gt 0 ] && st "{\"done\": true, \"bits\": $HAVEBITS, \"chunks\": $HAVE, \"chunk_bytes\": $CH}" || st "{\"done\": false, \"step\": \"failed - will try again next maintenance\"}"
   log "failed (see above)"; exit 1
 fi
 P
