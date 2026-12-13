@@ -77,4 +77,4 @@ else cp $CF.before-spire-license $CF; echo "Caddy didn't accept it - put back"; 
 say "check"; sleep 1
 echo "page: $(curl -s -o /dev/null -w '%{http_code} %{content_type}' https://auth.chausima.com/spire/ || echo 'no answer')   (want 200 text/html)"
 echo "service: $(curl -s https://auth.chausima.com/spire/api/health || echo 'no answer')   (want {\"ok\": true})"
-echo "Done. Make a key at https://auth.chausima.com/spire/   Admin: sudo spire-license-admin list | revoke <email> | trace <mark>"
+echo "Done. Make a key at https://auth.chausima.com/spire/   Admin: sudo /usr/local/bin/spire-license-admin list | revoke <email> | trace <mark>"

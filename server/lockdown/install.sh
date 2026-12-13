@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Whole-site lockdown gate. Safe to re-run. Never reloads the firewall. Secrets are made here, never printed.
 #   sudo bash install.sh
-# After it: choose your lockdown passphrase (hidden prompt):  sudo hwl-lock-pin
+# After it: choose your lockdown passphrase (hidden prompt):  sudo /usr/local/bin/hwl-lock-pin
 # Then HWL Admin's lockdown switch closes every site; type LOGIN on the lock screen + your passphrase to get in for 1 hour.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
@@ -86,5 +86,5 @@ else echo "HWL Admin agent isn't installed here - run server/hwl-admin/install.s
 say "check (gate is OFF now, so everything should answer normally)"
 echo "state: $(curl -s https://auth.chausima.com/hwl-lock/state.json || echo 'no answer')   (want {\"locked\": false ...})"
 echo "site:  $(curl -s -o /dev/null -w '%{http_code}' https://auth.chausima.com/ || echo 'no answer')   (want 200 or a redirect)"
-[ -s /etc/hwl-lock-secret/pass ] && echo "passphrase: set" || { echo "passphrase: NOT SET YET. Run:  sudo hwl-lock-pin   (you type it, hidden)"; }
-echo "Test it any time: sudo hwl-lock-flag on  (all sites close)  /  sudo hwl-lock-flag off"
+[ -s /etc/hwl-lock-secret/pass ] && echo "passphrase: set" || { echo "passphrase: NOT SET YET. Run:  sudo /usr/local/bin/hwl-lock-pin   (you type it, hidden)"; }
+echo "Test it any time: sudo /usr/local/bin/hwl-lock-flag on  (all sites close)  /  sudo /usr/local/bin/hwl-lock-flag off"

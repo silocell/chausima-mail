@@ -2,7 +2,7 @@
 """HWL lockdown gate (auth.chausima.com/hwl-lock/, 127.0.0.1:8743).
 
 The switch is the file /etc/hwl-lock/on (its content is the time lockdown began). HWL Admin's lockdown switch makes and
-removes it; `sudo hwl-lock-flag on|off` does the same from the server. While it exists:
+removes it; `sudo /usr/local/bin/hwl-lock-flag on|off` does the same from the server. While it exists:
   * every website the server hosts (every subdomain, every path) is answered by Caddy asking /hwl-lock/check; unless the
     visitor has a valid one-hour cookie they get the "Critical security error" page (503).
   * static sites (GitHub Pages) show the same screen through brand-intro.js, which asks /hwl-lock/state.json.
@@ -10,7 +10,7 @@ How to get in: on the lock screen type LOGIN (nothing shows), then the lockdown 
 sent only over HTTPS in an Authorization header (Caddy never logs that), checked against an scrypt hash, and answered with
 a signed token that the page keeps as a cookie for one hour. It stops working when lockdown is switched on again.
 Protection: 5 wrong tries from one address in 10 minutes bans it for an hour; 30 wrong tries anywhere in an hour closes
-unlocking for an hour. The passphrase is chosen by Shiv on the server: sudo hwl-lock-pin. It is never stored in plain text.
+unlocking for an hour. The passphrase is chosen by Shiv on the server: sudo /usr/local/bin/hwl-lock-pin. It is never stored in plain text.
 """
 import hashlib, hmac, http.server, json, os, re, secrets, threading, time
 

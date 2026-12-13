@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switch the website gate by hand (HWL Admin's lockdown switch does this for you):  sudo hwl-lock-flag on | off | status
+# Switch the website gate by hand (HWL Admin's lockdown switch does this for you):  sudo /usr/local/bin/hwl-lock-flag on | off | status
 # "on" only closes the websites. For the full shutdown (containers stopped too) use the lockdown switch in HWL Admin.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
