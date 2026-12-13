@@ -89,8 +89,26 @@ SUITE = "cryptpad"
 LOCK_LOCK = threading.Lock()
 
 
+GATE = "/etc/hwl-lock/on"   # the whole-site gate (server/lockdown): while this file exists every website shows the critical security error
+
+
+def gate(on):
+    try:
+        if on:
+            if not os.path.exists(GATE) and os.path.isdir(os.path.dirname(GATE)):
+                with open(GATE, "w") as f:
+                    f.write(str(int(time.time())))
+                os.chmod(GATE, 0o644)
+                subprocess.run(["chcon", "-t", "httpd_sys_content_t", GATE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        elif os.path.exists(GATE):
+            os.remove(GATE)
+    except OSError:
+        pass
+
+
 def lockdown_apply(who="system", ip="-"):
-    """Stop the Suite gracefully first (it saves what's open), then everything else straight away."""
+    """Close every website first, then stop the Suite gracefully (it saves what's open), then everything else straight away."""
+    gate(True)
     with LOCK_LOCK:
         running = [l for l in run(["docker", "ps", "--format", "{{.Names}}"], timeout=20)[0].split() if l]
         stopped = list(state_read().get("lock_stopped") or [])
@@ -111,6 +129,7 @@ def lockdown_apply(who="system", ip="-"):
 
 
 def lockdown_lift(who, ip):
+    gate(False)
     with LOCK_LOCK:
         names = list(state_read().get("lock_stopped") or [])
         if names:

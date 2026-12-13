@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Choose (or change) the lockdown passphrase. You type it into a hidden prompt, twice. Nothing is shown or saved in plain text.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+python3 - <<'PY'
+import getpass, hashlib, os, secrets, sys
+a = getpass.getpass("New lockdown passphrase (hidden, at least 12 characters): ")
+if len(a) < 12: sys.exit("Too short. Nothing changed.")
+if getpass.getpass("Type it again: ") != a: sys.exit("They didn't match. Nothing changed.")
+salt = secrets.token_bytes(16)
+h = hashlib.scrypt(a.encode(), salt=salt, n=2**15, r=8, p=1, dklen=32, maxmem=96*1024*1024).hex()
+p = "/etc/hwl-lock-secret/pass"; os.umask(0o077)
+open(p + ".new", "w").write("scrypt$%s$%s\n" % (salt.hex(), h)); os.replace(p + ".new", p)
+os.system("chown root:hwllock %s; chmod 640 %s" % (p, p))
+print("Saved. To use it: on a locked site type LOGIN, then your passphrase, then Enter.")
+PY

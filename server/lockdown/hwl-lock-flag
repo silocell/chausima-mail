@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Switch the website gate by hand (HWL Admin's lockdown switch does this for you):  sudo hwl-lock-flag on | off | status
+# "on" only closes the websites. For the full shutdown (containers stopped too) use the lockdown switch in HWL Admin.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+F=/etc/hwl-lock/on
+case "${1:-status}" in
+  on)  date +%s > $F; chmod 644 $F; command -v selinuxenabled >/dev/null && selinuxenabled && chcon -t httpd_sys_content_t $F 2>/dev/null || true; echo "Lockdown gate: ON (every website closed)";;
+  off) rm -f $F; echo "Lockdown gate: off";;
+  *)   [ -f $F ] && echo "Lockdown gate: ON since $(date -d @$(cat $F) '+%F %T')" || echo "Lockdown gate: off";;
+esac
