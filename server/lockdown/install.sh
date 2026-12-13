@@ -42,37 +42,39 @@ curl -fsS http://127.0.0.1:8743/hwl-lock/health >/dev/null && echo "hwl-lock: ru
 say "Caddy: every website block asks the gate first"
 [ -f $CF ] || { echo "no Caddyfile"; exit 1; }
 cp $CF $CF.before-lockdown
+echo "Caddyfile starts:"; head -4 $CF | cut -c1-100 | sed 's/^/   | /'
 ok=""
 for V in 1 2 3; do
   cp $CF.before-lockdown $CF
   python3 - "$CF" "$V" <<'PY'
 import re, sys
 p, V = sys.argv[1], sys.argv[2]; s = open(p).read()
-s = re.sub(r"\n\(hwl_lockdown\) \{.*?\n\}\n", "\n", s, flags=re.S)
+s = re.sub(r"\n\(hwl_lockdown\) \{.*?\n\}\n", "\n", s, flags=re.S)          # old shared rule
+s = s.replace("\timport hwl_lockdown\n", "")
+s = re.sub(r"\t# hwl-gate\n.*?\t# hwl-gate-end\n", "", s, flags=re.S)         # old inline copies
 s = re.sub(r"\t# hwl-lock-route.*?# hwl-lock-route-end\n", "", s, flags=re.S)
-lines = s.split("\n"); out = []
+M = "\t@hwllock {\n\t\tfile {\n\t\t\troot /etc/hwl-lock\n\t\t\ttry_files /on\n\t\t}\n\t\tnot path /hwl-lock/*\n\t}\n"
+FA = "forward_auth @hwllock 127.0.0.1:8743 {\n\t\turi /hwl-lock/check\n\t}\n"
+if V == "1":   gate = M + "\t" + FA
+elif V == "2": gate = M + "\troute {\n\t\t" + FA.replace("\n\t\t", "\n\t\t\t").replace("\n\t}\n", "\n\t\t}\n") + "\t}\n"
+else:          gate = "\t@hwllock not path /hwl-lock/*\n\t" + FA
+gate = "\t# hwl-gate\n" + gate + "\t# hwl-gate-end\n"
+lines = s.split("\n"); out = []; n = 0; shown = []
 for i, l in enumerate(lines):
     out.append(l)
-    if l and not l[0].isspace() and not l.startswith(("#", "(", "}")) and l.rstrip().endswith("{") and l.strip() != "{":
-        nxt = lines[i + 1] if i + 1 < len(lines) else ""
-        if "import hwl_lockdown" not in nxt: out.append("\timport hwl_lockdown")
+    if l and not l[0].isspace() and not l.startswith(("#", "(", "}", "{")) and l.rstrip().endswith("{"):
+        out.append(gate.rstrip("\n")); n += 1
+        if len(shown) < 12: shown.append(l.strip()[:60])
 s = "\n".join(out)
 if "# hwl-signin-route" in s:
     add = ("\t# hwl-lock-route\n\t@hwllockapi {\n\t\thost auth.chausima.com\n\t\tpath /hwl-lock/*\n\t}\n"
            "\thandle @hwllockapi {\n\t\treverse_proxy 127.0.0.1:8743\n\t}\n\t# hwl-lock-route-end\n")
     i = s.index("\t# hwl-signin-route"); s = s[:i] + add + s[i:]
-M = "\t@hwllock {\n\t\tfile {\n\t\t\troot /etc/hwl-lock\n\t\t\ttry_files /on\n\t\t}\n\t\tnot path /hwl-lock/*\n\t}\n"
-if V == "1":
-    snip = "(hwl_lockdown) {\n" + M + "\tforward_auth @hwllock 127.0.0.1:8743 {\n\t\turi /hwl-lock/check\n\t}\n}\n"
-elif V == "2":
-    snip = "(hwl_lockdown) {\n" + M + "\troute {\n\t\tforward_auth @hwllock 127.0.0.1:8743 {\n\t\t\turi /hwl-lock/check\n\t\t}\n\t}\n}\n"
-else:
-    snip = "(hwl_lockdown) {\n\t@hwllock not path /hwl-lock/*\n\tforward_auth @hwllock 127.0.0.1:8743 {\n\t\turi /hwl-lock/check\n\t}\n}\n"
-open(p, "w").write(s.rstrip("\n") + "\n\n" + snip)
-print("variant", V, "- sites covered:", len(re.findall(r"import hwl_lockdown", s)))
+open(p, "w").write(s)
+print("variant", V, "- sites covered:", n, "|", "; ".join(shown))
 PY
   if caddy validate --config $CF --adapter caddyfile >/tmp/hwl-lock-caddy.$V.txt 2>&1; then ok=$V; break
-  else echo "variant $V: Caddy said:"; grep -i -E "error|unknown|unrecognized|wrong|ambiguous|not allowed|cannot|invalid" /tmp/hwl-lock-caddy.$V.txt | cut -c1-300 | head -4; fi
+  else echo "variant $V: Caddy said:"; grep -i -E "error|unknown|unrecognized|wrong|ambiguous|not allowed|cannot|invalid|not found" /tmp/hwl-lock-caddy.$V.txt | cut -c1-300 | head -4; fi
 done
 if [ -n "$ok" ]; then systemctl reload caddy && echo "Caddy reloaded (variant $ok)"
   [ "$ok" != 3 ] || echo "NOTE: variant 3 asks the gate on every request (it answers fast); if the gate service stops, sites would stop too."
