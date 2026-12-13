@@ -100,6 +100,26 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def do_OPTIONS(self): self.out(204)
 
+    def sync(self):
+        """One unlock for every site: the lock screen posts its token here (on the OTHER root domain), we set the cookie for
+        that domain and send the browser back. Browsers never share a cookie between chausima.com and civilinitiatives.org."""
+        from urllib.parse import parse_qs, urlparse
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            f = parse_qs(self.rfile.read(min(n, 2048)).decode())
+            tok, nxt = f.get("t", [""])[0], f.get("next", [""])[0]
+            u = urlparse(nxt)
+        except Exception:
+            return self.j(400, {"error": "Bad request."})
+        left = token_left(tok, epoch())
+        if not left or u.scheme != "https" or not ORIGIN.match("https://" + (u.hostname or "")):
+            return self.j(403, {"error": "No."})
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(":")[0].lower()
+        dom = next((r for r in ("chausima.com", "civilinitiatives.org") if host == r or host.endswith("." + r)), "")
+        ck = f"hwl_unlock={tok}; Max-Age={left}; Path=/; " + (f"Domain={dom}; " if dom else "") + "Secure; SameSite=Lax"
+        self.send_response(303); self.send_header("Location", nxt); self.send_header("Set-Cookie", ck)
+        self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", "0"); self.end_headers()
+
     def do_GET(self):
         p = self.path.split("?")[0]; ep = epoch()
         if p.endswith("/state.json"):
@@ -116,6 +136,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.j(404, {"error": "Not found."})
 
     def do_POST(self):
+        if self.path.split("?")[0].endswith("/sync"): return self.sync()
         if not self.path.split("?")[0].endswith("/unlock"): return self.j(404, {"error": "Not found."})
         ep, ip, now = epoch(), self.ip(), time.time()
         if not ep: return self.j(409, {"error": "Lockdown isn't on."})

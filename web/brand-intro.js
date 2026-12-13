@@ -203,12 +203,20 @@ var HwlLock = (function () {
     function openBox() { box.className = "hl-box on"; pin.value = ""; setTimeout(function () { try { pin.focus(); } catch (e) {} }, 30); }
     function closeBox() { box.className = "hl-box"; pin.value = ""; buf = ""; try { inp.focus(); } catch (e) {} }
     function reset(bad) { buf = ""; if (bad) { o.classList.remove("no"); void o.offsetWidth; o.classList.add("no"); pin.value = ""; try { pin.focus(); } catch (e) {} } }
+    /* the cookie only covers this domain, so go through the other one (chausima.com <-> civilinitiatives.org) and come back */
+    function hop(tok) {
+      var other = root() === "chausima.com" ? "https://send.civilinitiatives.org" : root() === "civilinitiatives.org" ? "https://auth.chausima.com" : "";
+      if (!other) return location.reload();
+      var f = document.createElement("form"); f.method = "POST"; f.action = other + "/hwl-lock/sync"; f.style.display = "none";
+      [["t", tok], ["next", location.href]].forEach(function (p) { var i = document.createElement("input"); i.type = "hidden"; i.name = p[0]; i.value = p[1]; f.appendChild(i); });
+      document.body.appendChild(f); f.submit();
+    }
     function submit() {
       var p = pin.value; if (!p || busy) return;
       busy = true;
       fetch(API + "/unlock", { method: "POST", headers: { Authorization: "Bearer " + p }, cache: "no-store" })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
-        .then(function (j) { busy = false; if (j && j.token) { setTok(j.token, j.max || 3600); location.reload(); } else reset(true); }, function () { busy = false; reset(true); });
+        .then(function (j) { busy = false; if (j && j.token) { setTok(j.token, j.max || 3600); hop(j.token); } else reset(true); }, function () { busy = false; reset(true); });
     }
     pin.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } else if (e.key === "Escape") closeBox(); e.stopPropagation(); });
     inp.addEventListener("input", function () { var v = inp.value; inp.value = ""; if (v) feed(v); });

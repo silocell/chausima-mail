@@ -58,7 +58,8 @@ FA = "forward_auth @hwllock 127.0.0.1:8743 {\n\t\turi /hwl-lock/check\n\t}\n"
 if V == "1":   gate = M + "\t" + FA
 elif V == "2": gate = M + "\troute {\n\t\t" + FA.replace("\n\t\t", "\n\t\t\t").replace("\n\t}\n", "\n\t\t}\n") + "\t}\n"
 else:          gate = "\t@hwllock not path /hwl-lock/*\n\t" + FA
-gate = "\t# hwl-gate\n" + gate + "\t# hwl-gate-end\n"
+API = "\t@hwllockapi path /hwl-lock/*\n\thandle @hwllockapi {\n\t\trequest_body {\n\t\t\tmax_size 2KB\n\t\t}\n\t\treverse_proxy 127.0.0.1:8743\n\t}\n"
+gate = "\t# hwl-gate\n" + gate + API + "\t# hwl-gate-end\n"
 lines = s.split("\n"); out = []; n = 0; shown = []
 for i, l in enumerate(lines):
     out.append(l)
@@ -66,10 +67,6 @@ for i, l in enumerate(lines):
         out.append(gate.rstrip("\n")); n += 1
         if len(shown) < 12: shown.append(l.strip()[:60])
 s = "\n".join(out)
-if "# hwl-signin-route" in s:
-    add = ("\t# hwl-lock-route\n\t@hwllockapi {\n\t\thost auth.chausima.com\n\t\tpath /hwl-lock/*\n\t}\n"
-           "\thandle @hwllockapi {\n\t\treverse_proxy 127.0.0.1:8743\n\t}\n\t# hwl-lock-route-end\n")
-    i = s.index("\t# hwl-signin-route"); s = s[:i] + add + s[i:]
 open(p, "w").write(s)
 print("variant", V, "- sites covered:", n, "|", "; ".join(shown))
 PY
