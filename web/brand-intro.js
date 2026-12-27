@@ -240,6 +240,35 @@ var HwlLock = (function () {
 
   /*LOCK-END*/
 
+  /*SUNSET-BEGIN*/
+  /* Closing notice: online services wind down. Dates are UK time. Mail stays online with the Minecraft server; downloads on chausima.com stay. */
+  var Sunset = (function () {
+    var NOTICE = Date.UTC(2026, 11, 27), FINAL = Date.UTC(2027, 0, 6), CLOSE = Date.UTC(2027, 0, 8), DAY = 864e5;
+    function fmt(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); }
+    function run(kind) {
+      var h = location.hostname, now = Date.now();
+      if (now < NOTICE || kind === "mail" || /^mail\./.test(h) || document.getElementById("hs-sunset")) return;
+      var apex = h === "chausima.com" || h === "www.chausima.com", closed = now >= CLOSE, final = now >= FINAL;
+      var days = Math.max(0, Math.ceil((CLOSE - now) / DAY));
+      var msg = closed ? "The online Homework Launchpad services have closed. Downloads stay available at chausima.com."
+        : final ? "Final days: Homework Launchpad closes on " + fmt(CLOSE) + ". Download your data and the server now."
+        : "Homework Launchpad is closing on " + fmt(CLOSE) + " (" + days + " day" + (days === 1 ? "" : "s") + " left). You can download your data and the whole server.";
+      var s = document.createElement("style"); s.id = "hs-sunset";
+      s.textContent = "#hs-sun{position:fixed;left:0;right:0;top:0;z-index:2147483000;background:" + (final || closed ? "#b3261e" : "#111") + ";color:#fff;font:600 14px/1.4 -apple-system,Inter,sans-serif;padding:10px 16px;text-align:center}#hs-sun a{color:#fff;text-decoration:underline;margin-left:8px}body{padding-top:44px!important}" +
+        "#hs-closed{position:fixed;inset:0;z-index:2147483600;background:#0b0b0d;color:#fff;font:16px/1.5 -apple-system,Inter,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;text-align:left}#hs-closed div{max-width:560px}#hs-closed h1{font-size:44px;letter-spacing:-.03em;margin:0 0 12px}#hs-closed p{color:#a8a8b0;margin:0 0 12px}#hs-closed a{color:#fff}";
+      document.head.appendChild(s);
+      var b = document.createElement("div"); b.id = "hs-sun";
+      b.innerHTML = msg + ' <a href="https://chausima.com/closing/">Details</a>';
+      document.body.appendChild(b);
+      if (closed && !apex) {
+        var o = document.createElement("div"); o.id = "hs-closed";
+        o.innerHTML = "<div><h1>This service has closed</h1><p>Homework Launchpad and Chausima Systems have shut down their online services. Thank you for using them.</p><p>You can still download the server and the offline apps, so you can run it on your own server.</p><p><a href=\"https://chausima.com/closing/\">Download and details</a></p></div>";
+        document.body.appendChild(o);
+      }
+    }
+    return { run: run };
+  })();
+  /*SUNSET-END*/
   var playing = false;
   var lockAsked = false;
   function play(kind, opts) {
@@ -248,6 +277,7 @@ var HwlLock = (function () {
       lockAsked = true;
       HwlLock.check(function (locked, st) { if (locked) HwlLock.show(); else if (st && st.unlocked) HwlLock.pill(st.left); });
     }
+    try { if (document.body) Sunset.run(kind); else document.addEventListener("DOMContentLoaded", function () { Sunset.run(kind); }); } catch (e) {}
     var done = function () { if (typeof opts.onDone === "function") opts.onDone(); };
     var sc = SITES[kind] || SITES.home;
     var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
