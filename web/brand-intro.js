@@ -243,11 +243,18 @@ var HwlLock = (function () {
   /*SUNSET-BEGIN*/
   /* Closing notice: online services wind down. Dates are UK time. Mail stays online with the Minecraft server; downloads on chausima.com stay. */
   var Sunset = (function () {
-    var NOTICE = Date.UTC(2026, 11, 27), FINAL = Date.UTC(2027, 0, 6), CLOSE = Date.UTC(2027, 0, 8), DAY = 864e5;
+    var NOTICE = Date.UTC(2026, 11, 27), FINAL = Date.UTC(2027, 0, 6), CLOSE = Date.UTC(2027, 0, 8), DAY = 864e5,
+      REOPEN = null; /* set to Date.UTC(2027, 0, 14) only once the new server really is running; until then the closed screen stays */
     function fmt(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); }
     function run(kind) {
       var h = location.hostname, now = Date.now();
       if (now < NOTICE || kind === "mail" || /^mail\./.test(h) || document.getElementById("hs-sunset")) return;
+      if (REOPEN && now >= REOPEN) {   /* the reveal: services are back on the new server */
+        var st = document.createElement("style"); st.id = "hs-sunset";
+        st.textContent = "#hs-sun{position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#0a7a3d;color:#fff;font:600 14px/1.4 -apple-system,Inter,sans-serif;padding:10px 16px;text-align:center}body{padding-top:44px!important}";
+        document.head.appendChild(st); var rb = document.createElement("div"); rb.id = "hs-sun";
+        rb.textContent = "We are back. A mysterious donor has given Homework Launchpad a new home."; document.body.appendChild(rb); return;
+      }
       var apex = h === "chausima.com" || h === "www.chausima.com", closed = now >= CLOSE, final = now >= FINAL;
       var days = Math.max(0, Math.ceil((CLOSE - now) / DAY));
       var msg = closed ? "The online Homework Launchpad services have closed. Downloads stay available at chausima.com."
